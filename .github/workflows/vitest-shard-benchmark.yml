@@ -1,0 +1,56 @@
+name: Vitest shard benchmark
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: vitest-shard-benchmark-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  benchmark:
+    name: Benchmark (${{ matrix.lane }})
+    if: github.head_ref == 'ci/vitest-e2e-shards' && github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        lane: [full, remaining, 1/2, 2/2]
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: pnpm/setup@v2
+        with:
+          runtime: node@lts
+          cache: true
+          install: false
+      - run: pnpm install --frozen-lockfile --trust-lockfile
+      - run: pnpm dev:prepare
+      - name: Install Chromium
+        run: pnpm exec playwright-core install chromium
+        timeout-minutes: 5
+      - run: pnpm run --if-present prepare:fixtures
+      - name: Run tests
+        env:
+          LANE: ${{ matrix.lane }}
+        run: |
+          case "$LANE" in
+            full)
+              pnpm test:run
+              ;;
+            remaining)
+              pnpm prepare:fixtures
+              pnpm exec vitest run --project '!e2e'
+              pnpm test:nuxt5
+              ;;
+            1/2|2/2)
+              pnpm exec vitest run --project e2e --shard="$LANE"
+              ;;
+          esac
+
