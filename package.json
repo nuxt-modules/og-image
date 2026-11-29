@@ -75,6 +75,7 @@
     "test:unit:affected": "vitest run --project 'unit*' --reporter=dot --silent=passed-only --since-last-run --passWithNoTests",
     "test:unit:failed": "vitest run --project 'unit*' --reporter=agent --last-failed --passWithNoTests",
     "test:run": "pnpm prepare:fixtures && vitest run && pnpm test:nuxt5",
+    "test:ci": "pnpm prepare:fixtures && vitest run --project '!e2e' && pnpm test:nuxt5",
     "test:nuxt5": "pnpm build && pnpm --dir test/fixtures/nuxt5 install --frozen-lockfile && pnpm --dir test/fixtures/nuxt5 test",
     "test:chrome": "HAS_CHROME=true vitest",
     "test:packed-install": "node scripts/smoke-packed-install.mjs",
