@@ -411,7 +411,7 @@ export default defineNuxtModule<ModuleOptions>({
       config.defaults.cacheMaxAgeSeconds = config.cacheMaxAgeSeconds
     }
 
-    if (config.debug && !nuxt.options.dev) {
+    if (config.debug && !nuxt.options.dev && !nuxt.options._prepare) {
       logger.warn('`ogImage.debug` is enabled in production. This exposes the `/_og/debug.json` endpoint and should not be enabled in production. Disable it before deploying.')
     }
 
