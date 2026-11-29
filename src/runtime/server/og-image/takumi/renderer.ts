@@ -142,7 +142,7 @@ async function createTakumiScene(event: OgImageRenderEventContext, { evenDimensi
   const fontEntries = dedupeFontsByBinary(selectLazyFonts(event.e, { supportedFormats: TAKUMI_FORMATS, component: options.component, fontFamilyOverride: fontFamilyOverride || defaultFont }))
 
   await withTimeout(
-    event._nitro.hooks.callHook('nuxt-og-image:takumi:nodes' as any, nodes, event),
+    event._nitro.hooks.callHook('nuxt-og-image:takumi:nodes', nodes, event),
     renderTimeout,
     'nuxt-og-image:takumi:nodes hook',
   )

@@ -271,7 +271,8 @@ _ogImageIconsData?: OgImageIconsData`,
         routeRules: 'ogImage?: false | OgImageOptions & Record<string, any>',
         routeConfig: 'ogImage?: false | OgImageOptions & Record<string, any>',
         runtimeHooks: `'nuxt-og-image:context': (ctx: OgImageRenderEventContext) => void | Promise<void>
-'nuxt-og-image:satori:vnodes': (vnodes: VNode, ctx: OgImageRenderEventContext) => void | Promise<void>`,
+'nuxt-og-image:satori:vnodes': (vnodes: VNode, ctx: OgImageRenderEventContext) => void | Promise<void>
+'nuxt-og-image:takumi:nodes': (nodes: import('@takumi-rs/core').Node, ctx: OgImageRenderEventContext) => void | Promise<void>`,
         eventContext: `_nitro?: {
   routeRules?: import('${nitroCompatibility.nitroTypesModule}').NitroRouteRules
 }
