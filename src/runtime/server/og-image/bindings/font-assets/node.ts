@@ -7,20 +7,13 @@ import { getFetchTimeout } from '../../../util/fetchTimeout'
 import { getOgImageOrigin } from '../../../util/origin'
 import { fetchWithRedirectValidation } from '../../../util/ssrf'
 import { useOgImageRuntimeConfig } from '../../../utils'
-import { hasFontSignature } from '../../font-binary'
-import { fetchCdnFont } from './cdn'
 import { fetchSpecialFontUrl, isDataFontUrl, isExternalFontUrl } from './external-url'
 
-export async function resolve(event: H3Event, font: FontConfig, source?: 'build') {
-  const originalPath = font.src || font.localPath
+export async function resolve(event: H3Event, font: FontConfig) {
+  const path = font.src || font.localPath
   const runtimeConfig = useOgImageRuntimeConfig()
   const timeout = getFetchTimeout(runtimeConfig)
   const { app } = useRuntimeConfig()
-  const cdn = source === 'build' ? await fetchCdnFont(originalPath, app, timeout) : undefined
-  if (cdn?.data)
-    return Buffer.from(cdn.data)
-
-  const path = cdn?.path ?? originalPath
   const origin = getOgImageOrigin(event)
   const fullPath = withBase(path, app.baseURL)
 
@@ -41,7 +34,7 @@ export async function resolve(event: H3Event, font: FontConfig, source?: 'build'
     // An unreachable origin falls through to Nitro's internal fetch.
     return null
   })
-  if (ab && hasFontSignature(ab)) {
+  if (ab) {
     return Buffer.from(ab)
   }
   // Fallback to Nitro's internal handler when origin is unreachable
@@ -49,13 +42,6 @@ export async function resolve(event: H3Event, font: FontConfig, source?: 'build'
   const arrayBuffer = await fetchWithEvent<ArrayBuffer>(event, fullPath, {
     responseType: 'arrayBuffer',
     timeout,
-    redirect: 'manual',
-    onResponse({ response }) {
-      if (!response.ok)
-        throw new Error(response.statusText || String(response.status))
-    },
   })
-  if (!arrayBuffer || !hasFontSignature(arrayBuffer))
-    throw new Error('[Nuxt OG Image] The font response did not contain a supported font.')
   return Buffer.from(arrayBuffer)
 }
