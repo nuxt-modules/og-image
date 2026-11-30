@@ -68,14 +68,22 @@ export async function prepareHarfBuzzCallbacks(adapterPath: string, outputDir: s
     },
   })
   await mkdir(outputDir, { recursive: true })
-  const entries = await Promise.all([...signatures].sort().map(async (signature) => {
-    const path = join(outputDir, `callback-${signature}.wasm`)
-    await writeFile(path, createHarfBuzzCallbackModule(signature))
-    return { signature, path }
-  }))
+  // Vercel Edge fails to start when different import paths contain identical WASM bytes.
+  const assets = new Map<string, { name: string, path: string, bytes: Uint8Array }>()
+  const entries = [...signatures].sort().map((signature) => {
+    const bytes = createHarfBuzzCallbackModule(signature)
+    const key = Buffer.from(bytes).toString('hex')
+    let asset = assets.get(key)
+    if (!asset) {
+      asset = { name: signature, path: join(outputDir, `callback-${signature}.wasm`), bytes }
+      assets.set(key, asset)
+    }
+    return `${signature}: ${asset.name}`
+  })
+  await Promise.all([...assets.values()].map(asset => writeFile(asset.path, asset.bytes)))
   return [
-    ...entries.map(({ signature, path }) => `import ${signature} from ${JSON.stringify(`${path}?module`)}`),
-    `export default { ${entries.map(({ signature }) => signature).join(', ')} }`,
+    ...[...assets.values()].map(({ name, path }) => `import ${name} from ${JSON.stringify(`${path}?module`)}`),
+    `export default { ${entries.join(', ')} }`,
   ].join('\n')
 }
 
