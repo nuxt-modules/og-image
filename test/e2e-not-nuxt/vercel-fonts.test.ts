@@ -10,8 +10,8 @@ setupImageSnapshots(SNAPSHOT_STRICT)
 
 describe('bundled runtime fonts', () => {
   it.each([
-    { preset: 'vercel', setting: 'unset', status: 200 },
-    { preset: 'vercel', setting: 'off', status: 500 },
+    { preset: 'vercel', setting: 'on', status: 200 },
+    { preset: 'vercel', setting: 'unset', status: 500 },
     { preset: 'node-listener', setting: 'on', status: 200 },
     { preset: 'node-listener', setting: 'unset', status: 500 },
   ])('honors bundleFonts on $preset when $setting', async ({ preset, setting, status }) => {
