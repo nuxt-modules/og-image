@@ -158,7 +158,7 @@ export interface ModuleOptions {
   zeroRuntime?: boolean
   /**
    * Bundle resolved fonts with the runtime renderers so they can load without a request to the site.
-   * @default true for Vercel and Vercel Edge, false elsewhere
+   * @default true for Vercel Node.js, false elsewhere
    */
   bundleFonts?: boolean
   /**
@@ -1656,7 +1656,7 @@ ${fontStateGetter('getFonts', 'fonts')}`
       })
       const runtimePreset = nitro.options.preset.replace(RE_LEGACY_SUFFIX, '')
       readBundledFonts = !nuxt.options.dev && !nitro.options.static && !isNuxtGenerate(nuxt) && !config.zeroRuntime
-        && (config.bundleFonts ?? (runtimePreset === 'vercel' || runtimePreset === 'vercel-edge'))
+        && (config.bundleFonts ?? runtimePreset === 'vercel')
       if (!readBundledFonts)
         return
 
