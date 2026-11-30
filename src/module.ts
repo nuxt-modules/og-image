@@ -157,7 +157,7 @@ export interface ModuleOptions {
    */
   zeroRuntime?: boolean
   /**
-   * Bundle resolved fonts with the runtime renderers so they can load without a request to the site.
+   * Include local fonts resolved at build time in the server output for Satori and Takumi.
    * @default false
    */
   bundleFonts?: boolean
