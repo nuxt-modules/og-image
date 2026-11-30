@@ -1500,8 +1500,8 @@ export const componentNames = createDevComponentNamesProxy(${JSON.stringify(devC
         return `export { resolve } from ${bindingPath}`
       return `import { resolve as resolvePublicFont } from ${bindingPath}
 import { resolveBundledFont } from ${JSON.stringify(resolve('./runtime/server/og-image/bindings/font-assets/bundled'))}
-export async function resolve(event, font) {
-  return await resolveBundledFont(font.src || font.localPath) ?? resolvePublicFont(event, font)
+export async function resolve(event, font, source) {
+  return await resolveBundledFont(font.src || font.localPath) ?? resolvePublicFont(event, font, source)
 }`
     }
     nuxt.options.nitro.virtual['#og-image-virtual/public-assets.mjs'] = () => getFontAssetsModule(nuxt.options.dev)

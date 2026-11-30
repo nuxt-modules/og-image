@@ -28,6 +28,7 @@ const SIGNATURES = {
   woff: 0x774F4646, // 'wOFF'
   woff2: 0x774F4632, // 'wOF2'
 } as const
+const FONT_SIGNATURES = new Set<number>(Object.values(SIGNATURES))
 
 function toBytes(source: BufferSource): Uint8Array<ArrayBuffer> {
   if (ArrayBuffer.isView(source))
@@ -187,6 +188,12 @@ async function decodeWoff(woff: Uint8Array<ArrayBuffer>): Promise<Uint8Array<Arr
 /** Whether the bytes are WOFF2, which Satori cannot read. WOFF2 needs Brotli, so the loader never inflates it. */
 export function isWoff2Binary(source: BufferSource): boolean {
   return readSignature(toBytes(source)) === SIGNATURES.woff2
+}
+
+/** Reject non-font responses before falling back to another transport. */
+export function hasFontSignature(source: ArrayBuffer | Uint8Array): boolean {
+  const signature = readSignature(source instanceof Uint8Array ? source : new Uint8Array(source))
+  return signature !== undefined && FONT_SIGNATURES.has(signature)
 }
 
 /**

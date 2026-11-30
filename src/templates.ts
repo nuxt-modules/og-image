@@ -102,7 +102,7 @@ ${lines.join('\n')}
       return `declare module '#og-image-virtual/public-assets.mjs' {
   import type { H3Event } from '#nuxtseo/h3'
   import type { FontConfig } from '${typesPath}'
-  export function resolve(event: H3Event, font: FontConfig): Promise<BufferSource>
+  export function resolve(event: H3Event, font: FontConfig, source?: 'build'): Promise<BufferSource>
 }
 
 declare module '#og-image/fonts' {

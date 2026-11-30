@@ -14,6 +14,8 @@ export interface FetchLocalAssetOptions {
    * (Vercel, Netlify). Disable for CF Workers where no ASSETS means no assets.
    */
   includeExternalFallback?: boolean
+  /** Reject a response and continue to the next transport. */
+  accept?: (bytes: ArrayBuffer) => boolean
   onStepFailure?: (url: string, err: unknown) => void
 }
 
@@ -38,8 +40,9 @@ export async function fetchLocalAsset(
     return
   const url = new URL(absolute)
   path = `${url.pathname}${url.search}`
-  const { fetchTimeout, headers, includeExternalFallback = false, onStepFailure } = options
+  const { fetchTimeout, headers, includeExternalFallback = false, accept, onStepFailure } = options
   const deadline = AbortSignal.timeout(fetchTimeout)
+  const accepted = (bytes: ArrayBuffer | undefined) => bytes && (!accept || accept(bytes)) ? bytes : undefined
 
   // Caller-side timeout enforcement: some transports (notably Nitro's
   // internal fetch on Cloudflare Workers) don't propagate AbortSignal to the
@@ -54,14 +57,14 @@ export async function fetchLocalAsset(
   })
   const race = <T>(p: Promise<T | undefined>): Promise<T | undefined> => Promise.race([p, timer])
 
-  let result = await race(tryCloudflareAssetsFetch(event, path, deadline).catch((err) => {
+  let result = accepted(await race(tryCloudflareAssetsFetch(event, path, deadline).catch((err) => {
     onStepFailure?.(path, err)
     return undefined
-  }))
+  })))
   if (result || expired)
     return result
 
-  result = await race(fetchWithEvent<ArrayBuffer>(event, path, {
+  result = accepted(await race(fetchWithEvent<ArrayBuffer>(event, path, {
     responseType: 'arrayBuffer',
     redirect: 'manual',
     signal: deadline,
@@ -74,14 +77,14 @@ export async function fetchLocalAsset(
   }).catch((err: unknown) => {
     onStepFailure?.(path, err)
     return undefined
-  }) as Promise<ArrayBuffer | undefined>)
+  }) as Promise<ArrayBuffer | undefined>))
   if (result || expired || !includeExternalFallback)
     return result
 
-  return await race(fetchWithRedirectValidation(absolute, {
+  return accepted(await race(fetchWithRedirectValidation(absolute, {
     signal: deadline,
     timeout: fetchTimeout,
     headers,
     trustedHost: url.host,
-  }).then(buffer => buffer ?? undefined))
+  }).then(buffer => buffer ?? undefined)))
 }
