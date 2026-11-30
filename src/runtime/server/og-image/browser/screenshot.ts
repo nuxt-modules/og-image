@@ -86,27 +86,30 @@ async function takeScreenshot(page: Page, selector: string | undefined, options:
 export async function createScreenshot({ basePath, e, options, extension, timings }: OgImageRenderEventContext, browser: Browser): Promise<Buffer> {
   const runtimeConfig = useOgImageRuntimeConfig(e)
   const { colorPreference, defaults, security } = runtimeConfig
+  // A per-image `colorScheme` (e.g. from defineOgImageScreenshot) overrides the global preference
+  const colorScheme = options.screenshot?.colorScheme || colorPreference
   // For browser renderer, we need to load the HTML template with options encoded in URL
   const path = options.component === 'PageScreenshot'
     ? withPageQuery(basePath, options._query)
     : buildOgImageUrl(options, 'html', false, defaults, security?.secret || undefined).url
 
-  // Create page - Playwright and Puppeteer have different newPage signatures
+  // Create page - Playwright and Puppeteer have different newPage signatures.
+  // Detect Playwright by `newContext`: its `newPage(options = {})` also has length 0.
   let page: Page
-  if (typeof (browser as any).newPage === 'function' && (browser as any).newPage.length === 0) {
+  if (typeof (browser as any).newContext !== 'function') {
     // Puppeteer: browser.newPage() takes no args, need to set options after
     page = await browser.newPage()
     // Set color scheme via emulation for Puppeteer
-    if (colorPreference) {
+    if (colorScheme) {
       await (page as any).emulateMediaFeatures?.([
-        { name: 'prefers-color-scheme', value: colorPreference },
+        { name: 'prefers-color-scheme', value: colorScheme },
       ])
     }
   }
   else {
     // Playwright: browser.newPage({ colorScheme, baseURL })
     page = await browser.newPage({
-      colorScheme: colorPreference || 'no-preference',
+      colorScheme: colorScheme || 'no-preference',
       baseURL: getOgImageOrigin(e),
     })
   }
