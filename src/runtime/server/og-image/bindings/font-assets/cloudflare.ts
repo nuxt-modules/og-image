@@ -7,13 +7,20 @@ import { getCloudflareAssets } from '../../../util/cloudflareAssets'
 import { fetchLocalAsset } from '../../../util/fetchLocalAsset'
 import { getFetchTimeout } from '../../../util/fetchTimeout'
 import { useOgImageRuntimeConfig } from '../../../utils'
+import { hasFontSignature } from '../../font-binary'
+import { fetchCdnFont } from './cdn'
 import { fetchSpecialFontUrl, isDataFontUrl, isExternalFontUrl } from './external-url'
 
-export async function resolve(event: H3Event, font: FontConfig) {
-  const path = font.src || font.localPath
+export async function resolve(event: H3Event, font: FontConfig, source?: 'build') {
+  const originalPath = font.src || font.localPath
   const runtimeConfig = useOgImageRuntimeConfig()
   const timeout = getFetchTimeout(runtimeConfig)
   const { app } = useRuntimeConfig()
+  const cdn = source === 'build' ? await fetchCdnFont(originalPath, app, timeout) : undefined
+  if (cdn?.data)
+    return Buffer.from(cdn.data)
+
+  const path = cdn?.path ?? originalPath
   const fullPath = withBase(path, app.baseURL)
 
   // `data:` and external font URLs are attacker-reachable via the `fonts` URL
@@ -24,7 +31,7 @@ export async function resolve(event: H3Event, font: FontConfig) {
   if (path && (isDataFontUrl(path) || isExternalFontUrl(path)))
     return fetchSpecialFontUrl(path, getSiteConfig(event).url, timeout)
 
-  const ab = await fetchLocalAsset(event, fullPath, { fetchTimeout: timeout })
+  const ab = await fetchLocalAsset(event, fullPath, { fetchTimeout: timeout, accept: hasFontSignature })
   if (ab)
     return Buffer.from(ab)
 
