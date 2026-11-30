@@ -1,5 +1,21 @@
 # Changelog
 
+## 7.3.0
+
+[Compare changes](https://github.com/nuxt-modules/og-image/compare/v7.2.1...v7.3.0)
+
+### Changes
+
+- If your server cannot fetch its own public fonts, set `ogImage.bundleFonts` to `true`. Satori and Takumi can read local fonts bundled at build time. On Vercel Edge, these fonts count toward the compressed function size limit. [#825](https://github.com/nuxt-modules/og-image/pull/825)
+- Use the configured `app.cdnURL` for runtime fonts resolved at build time. If the CDN returns HTML, the module tries its other font sources. [#827](https://github.com/nuxt-modules/og-image/pull/827)
+- Fix Satori startup on Vercel Edge by deduplicating identical HarfBuzz WASM callbacks. [#826](https://github.com/nuxt-modules/og-image/pull/826)
+- Apply `colorScheme` and `colorPreference` to browser screenshots. [#820](https://github.com/nuxt-modules/og-image/pull/820)
+- Allow newer Satori releases in the supported peer range. [#819](https://github.com/nuxt-modules/og-image/pull/819)
+- Add types for the documented `nuxt-og-image:takumi:nodes` Nitro hook. [#821](https://github.com/nuxt-modules/og-image/pull/821)
+- Skip the production debug warning during `nuxt prepare`. [#822](https://github.com/nuxt-modules/og-image/pull/822)
+
+Thanks [@tberk](https://github.com/tberk) for the browser, Satori compatibility, Takumi hook, and debug fixes.
+
 ## 7.2.1
 
 [Compare changes](https://github.com/nuxt-modules/og-image/compare/v7.2.0...v7.2.1)
