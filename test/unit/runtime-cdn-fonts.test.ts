@@ -3,14 +3,15 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { resolve as resolveCloudflareFont } from '../../src/runtime/server/og-image/bindings/font-assets/cloudflare'
 import { resolve } from '../../src/runtime/server/og-image/bindings/font-assets/node'
 
-const { fetchWithEvent, guardedFetch } = vi.hoisted(() => ({
+const { app, fetchWithEvent, guardedFetch } = vi.hoisted(() => ({
+  app: { baseURL: '/docs/', cdnURL: 'https://assets.example.com/static/' },
   fetchWithEvent: vi.fn(),
   guardedFetch: vi.fn(),
 }))
 
 vi.mock('#nuxtseo/nitro', () => ({
   fetchWithEvent,
-  useRuntimeConfig: () => ({ app: { baseURL: '/docs/', cdnURL: 'https://assets.example.com/static/' } }),
+  useRuntimeConfig: () => ({ app }),
 }))
 vi.mock('#nuxtseo/h3', () => ({ getRequestURL: () => new URL('https://app.example.com') }))
 vi.mock('#site-config/server/composables', () => ({
@@ -29,6 +30,7 @@ const font = { family: 'Inter', style: 'normal', weight: 400, src: '/docs/_nuxt/
 
 describe('runtime font resolution', () => {
   beforeEach(() => {
+    app.cdnURL = 'https://assets.example.com/static/'
     guardedFetch.mockReset()
     fetchWithEvent.mockReset()
   })
@@ -39,6 +41,17 @@ describe('runtime font resolution', () => {
       : new Response(null, { status: 403 }))
 
     expect((await resolve(event, font, 'build')).equals(fontBytes)).toBe(true)
+    expect(fetchWithEvent).not.toHaveBeenCalled()
+  })
+
+  it('loads an absolute font URL from a CDN configured at its root', async () => {
+    app.cdnURL = 'https://assets.example.com/'
+    const src = 'https://assets.example.com/_nuxt/fonts/inter.ttf?v=a%2Fb'
+    guardedFetch.mockImplementation(async (url: string) => url === src
+      ? new Response(binary())
+      : new Response(null, { status: 404 }))
+
+    expect((await resolve(event, { ...font, src }, 'build')).equals(fontBytes)).toBe(true)
     expect(fetchWithEvent).not.toHaveBeenCalled()
   })
 
@@ -59,6 +72,18 @@ describe('runtime font resolution', () => {
       src: 'https://assets.example.com/static/_nuxt/fonts/inter.ttf?v=a%2Fb',
     }, 'build')
     expect(result.equals(fontBytes)).toBe(true)
+  })
+
+  it.each([
+    '/docs/docs/font.ttf',
+    'https://assets.example.com/static/docs/font.ttf',
+  ])('keeps the nested origin path when the CDN request for %s fails', async (src) => {
+    guardedFetch.mockImplementation(async (url: string) => url === 'https://app.example.com/docs/docs/font.ttf'
+      ? new Response(binary())
+      : new Response(null, { status: 404 }))
+
+    expect((await resolve(event, { ...font, src }, 'build')).equals(fontBytes)).toBe(true)
+    expect(fetchWithEvent).not.toHaveBeenCalled()
   })
 
   it('loads a per-image relative font through the existing origin', async () => {

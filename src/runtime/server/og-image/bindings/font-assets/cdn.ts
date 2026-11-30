@@ -25,12 +25,13 @@ export async function fetchCdnFont(
     return
 
   const isAbsolute = isExternalFontUrl(path)
-  const cdnPrefix = withoutTrailingSlash(cdn.pathname)
+  const cdnPrefix = cdn.pathname === '/' ? '' : withoutTrailingSlash(cdn.pathname)
   if (isAbsolute && (asset.origin !== cdn.origin || asset.username || asset.password || !asset.pathname.startsWith(`${cdnPrefix}/`)))
     return
 
-  const localPath = `${withoutBase(asset.pathname, isAbsolute ? cdnPrefix : app.baseURL)}${asset.search}`
-  const url = isAbsolute ? asset.href : joinURL(cdn.href, localPath)
+  const assetPath = `${withoutBase(asset.pathname, isAbsolute ? cdnPrefix : app.baseURL)}${asset.search}`
+  const url = isAbsolute ? asset.href : joinURL(cdn.href, assetPath)
   const bytes = await fetchWithRedirectValidation(url, { timeout })
-  return { path: localPath, data: bytes && hasFontSignature(bytes) ? bytes : null }
+  const originPath = isAbsolute ? joinURL(app.baseURL, assetPath) : path
+  return { path: originPath, data: bytes && hasFontSignature(bytes) ? bytes : null }
 }
