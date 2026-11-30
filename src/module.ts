@@ -29,6 +29,7 @@ import { setupBuildHandler } from './build/build.ts'
 import { extractCustomFontFamilies } from './build/css/css-utils.ts'
 import { setupDevHandler } from './build/dev.ts'
 import { setupDevToolsUI } from './build/devtools.ts'
+import { bundleResolvedFontAssets } from './build/font-assets.ts'
 import { fontFamiliesFromCssEntries, warnWhenFontsUnreported } from './build/font-compat.ts'
 import { prepareWoff2Fonts, resolveOgImageFonts } from './build/fontless.ts'
 import {
@@ -55,6 +56,7 @@ import { getNuxtModuleOptions, isNuxtGenerate } from './kit.ts'
 import { addComponentWarning, addConfigWarning, emitWarnings, hasWarnings, REMOVED_CONFIG } from './migrations/warnings.ts'
 import { onInstall, onUpgrade } from './onboarding.ts'
 import { logger } from './runtime/logger.ts'
+import { OG_IMAGE_FONT_ASSETS } from './runtime/shared/font-assets.ts'
 import { hasPublishMount, parsePublishConfig } from './runtime/shared/publish.ts'
 import { registerTypeTemplates } from './templates.ts'
 import { checkLocalChrome, getAppComponents, getComponentHashes, getRegisteredBaseNames, getRendererFromFilename, getServerComponents, hasResolvableDependency, isUndefinedOrTruthy, RE_LEGACY_SUFFIX } from './util.ts'
@@ -154,6 +156,11 @@ export interface ModuleOptions {
    * Only allow the prerendering and dev runtimes to generate images.
    */
   zeroRuntime?: boolean
+  /**
+   * Include local fonts resolved at build time in the server output for Satori and Takumi.
+   * @default false
+   */
+  bundleFonts?: boolean
   /**
    * Enable persistent build cache for CI environments.
    * Caches rendered images to disk so they persist between CI runs.
@@ -1482,12 +1489,20 @@ export const componentNames = createDevComponentNamesProxy(${JSON.stringify(devC
       maxAge: 60 * 60 * 24 * 365,
     })
 
+    let readBundledFonts = false
+
     // Only dev and prerender builds read fonts from the filesystem.
     function getFontAssetsModule(readsFilesystem: boolean) {
-      const normalizedPreset = preset.replace(RE_LEGACY_SUFFIX, '')
       const isCloudflare = normalizedPreset === 'cloudflare' || normalizedPreset.startsWith('cloudflare-')
       const binding = readsFilesystem ? 'dev-prerender' : isCloudflare ? 'cloudflare' : 'node'
-      return `export { resolve } from '${resolver.resolve(`./runtime/server/og-image/bindings/font-assets/${binding}`)}'`
+      const bindingPath = JSON.stringify(resolve(`./runtime/server/og-image/bindings/font-assets/${binding}`))
+      if (readsFilesystem || !readBundledFonts)
+        return `export { resolve } from ${bindingPath}`
+      return `import { resolve as resolvePublicFont } from ${bindingPath}
+import { resolveBundledFont } from ${JSON.stringify(resolve('./runtime/server/og-image/bindings/font-assets/bundled'))}
+export async function resolve(event, font, ...options) {
+  return await resolveBundledFont(font.src || font.localPath) ?? resolvePublicFont(event, font, ...options)
+}`
     }
     nuxt.options.nitro.virtual['#og-image-virtual/public-assets.mjs'] = () => getFontAssetsModule(nuxt.options.dev)
     // Renderer detection gates font conversion and shared fontless logic.
@@ -1638,6 +1653,31 @@ ${fontStateGetter('getFonts', 'fonts')}`
           '#og-image/fonts': () => getFontsModule(true),
           '#og-image-virtual/public-assets.mjs': () => getFontAssetsModule(true),
         }
+      })
+      readBundledFonts = config.bundleFonts === true
+        && !nuxt.options.dev && !nitro.options.static && !isNuxtGenerate(nuxt) && !config.zeroRuntime
+      if (!readBundledFonts)
+        return
+
+      nitro.hooks.hook('rollup:before', (_, rollupConfig) => {
+        const dir = join(nuxt.options.buildDir, 'cache', 'og-image', 'bundled-fonts')
+        rollupConfig.plugins = [rollupConfig.plugins, {
+          name: 'og-image-bundle-fonts',
+          async buildStart() {
+            if (!hasSatoriRenderer() && !hasTakumiRenderer())
+              return
+            // Build after Nitro has copied the public assets, including fonts emitted by the builder.
+            await bundleResolvedFontAssets({
+              dir,
+              fonts: await getFontList(),
+              publicDir: nitro.options.output.publicDir,
+              staticFontCacheDir,
+              baseURL: nuxt.options.app.baseURL,
+              readNuxtFont: fontContext?.readFont,
+            })
+            nitro.options.serverAssets.push({ baseName: OG_IMAGE_FONT_ASSETS, dir })
+          },
+        }]
       })
     })
 

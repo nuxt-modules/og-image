@@ -1,0 +1,5 @@
+@font-face {
+  font-family: LocalSerif;
+  src: url('/_nuxt/fonts/LocalSerif-Regular.ttf') format('truetype');
+  font-weight: 400;
+}
