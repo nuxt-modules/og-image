@@ -33,7 +33,7 @@ function puppeteerBrowser() {
   return { browser: browser as unknown as Browser, emulateMediaFeatures: page.emulateMediaFeatures }
 }
 
-function ctx(colorScheme?: 'light' | 'dark'): OgImageRenderEventContext {
+function ctx(colorScheme?: string): OgImageRenderEventContext {
   return {
     basePath: '/',
     e: { context: {} },
@@ -73,6 +73,24 @@ describe('screenshot colorScheme', () => {
 
   it('uses no preference when neither is set', async () => {
     config.colorPreference = undefined
+    const { browser, newPage } = playwrightBrowser()
+    await createScreenshot(ctx(), browser)
+    expect(newPage).toHaveBeenCalledWith(expect.objectContaining({ colorScheme: 'no-preference' }))
+  })
+
+  it('ignores an unsupported per-image colorScheme and keeps the global preference', async () => {
+    config.colorPreference = 'dark'
+    const playwright = playwrightBrowser()
+    await createScreenshot(ctx('system'), playwright.browser)
+    expect(playwright.newPage).toHaveBeenCalledWith(expect.objectContaining({ colorScheme: 'dark' }))
+
+    const puppeteer = puppeteerBrowser()
+    await createScreenshot(ctx('system'), puppeteer.browser)
+    expect(puppeteer.emulateMediaFeatures).toHaveBeenCalledWith([{ name: 'prefers-color-scheme', value: 'dark' }])
+  })
+
+  it('ignores an unsupported global colorPreference', async () => {
+    config.colorPreference = 'system' as 'light'
     const { browser, newPage } = playwrightBrowser()
     await createScreenshot(ctx(), browser)
     expect(newPage).toHaveBeenCalledWith(expect.objectContaining({ colorScheme: 'no-preference' }))

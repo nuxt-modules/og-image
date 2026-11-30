@@ -188,7 +188,7 @@ async function renderOgImage(e: H3Event, ctx: Exclude<Awaited<ReturnType<typeof 
   }
   // Check build cache first (CI persistence)
   const buildCachedImage = import.meta.prerender
-    ? getBuildCachedImage(ctx.options, extension)
+    ? getBuildCachedImage(ctx.options, extension, ctx.renderer.name)
     : null
   if (buildCachedImage) {
     timings.record('cache-hit', 0)
@@ -278,7 +278,7 @@ async function renderOgImage(e: H3Event, ctx: Exclude<Awaited<ReturnType<typeof 
     await cacheApi.update(image)
     // Save to build cache for CI persistence
     if (import.meta.prerender && ctx.options.cacheMaxAgeSeconds) {
-      setBuildCachedImage(ctx.options, extension, image as Buffer, ctx.options.cacheMaxAgeSeconds)
+      setBuildCachedImage(ctx.options, extension, image as Buffer, ctx.options.cacheMaxAgeSeconds, ctx.renderer.name)
     }
   }
   if (publication) {

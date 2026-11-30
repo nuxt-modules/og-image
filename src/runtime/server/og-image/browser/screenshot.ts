@@ -11,6 +11,7 @@ import { getOgImageOrigin } from '../../util/origin'
 import { withPageQuery } from '../../util/query'
 import { resolveSameOriginUrl } from '../../util/ssrf'
 import { useOgImageRuntimeConfig } from '../../utils'
+import { isScreenshotColorScheme, resolveScreenshotColorScheme } from './colorScheme'
 
 // Detect if we're using Playwright or Puppeteer
 // Playwright has setViewportSize, Puppeteer has setViewport
@@ -86,8 +87,12 @@ async function takeScreenshot(page: Page, selector: string | undefined, options:
 export async function createScreenshot({ basePath, e, options, extension, timings }: OgImageRenderEventContext, browser: Browser): Promise<Buffer> {
   const runtimeConfig = useOgImageRuntimeConfig(e)
   const { colorPreference, defaults, security } = runtimeConfig
-  // A per-image `colorScheme` (e.g. from defineOgImageScreenshot) overrides the global preference
-  const colorScheme = options.screenshot?.colorScheme || colorPreference
+  // A per-image `colorScheme` (e.g. from defineOgImageScreenshot) overrides the global preference.
+  // Values other than light/dark are dropped: Playwright rejects them and fails the request.
+  const requestedColorScheme = options.screenshot?.colorScheme
+  if (requestedColorScheme != null && !isScreenshotColorScheme(requestedColorScheme))
+    logger.warn(`Ignoring unsupported screenshot colorScheme "${String(requestedColorScheme)}", expected "light" or "dark".`)
+  const colorScheme = resolveScreenshotColorScheme(options, colorPreference)
   // For browser renderer, we need to load the HTML template with options encoded in URL
   const path = options.component === 'PageScreenshot'
     ? withPageQuery(basePath, options._query)

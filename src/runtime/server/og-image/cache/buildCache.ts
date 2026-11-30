@@ -4,6 +4,7 @@ import { join } from 'pathe'
 import { componentNames } from '#og-image-virtual/component-names.mjs'
 import { hashOgImageOptions } from '../../../shared/urlEncoding'
 import { useOgImageRuntimeConfig } from '../../utils'
+import { resolveScreenshotColorScheme } from '../browser/colorScheme'
 
 interface CachedImage {
   data: string // base64
@@ -23,15 +24,21 @@ export function getComponentHash(componentName: string): string {
 }
 
 /**
- * Generate a cache key that includes options, component hash, and version
+ * Generate a cache key that includes options, component hash, and version.
+ * Browser screenshots also depend on the global `colorPreference`, which is not part of the
+ * options, so the effective color scheme is added for them.
  */
 export function generateBuildCacheKey(
   options: Record<string, any>,
   extension: string,
+  renderer?: string,
 ): string {
-  const { version } = useOgImageRuntimeConfig()
+  const { version, colorPreference } = useOgImageRuntimeConfig()
   const componentHash = getComponentHash(options.component || 'default')
-  const hash = hashOgImageOptions(options, componentHash, version)
+  const hashable = renderer === 'browser'
+    ? { ...options, _colorScheme: resolveScreenshotColorScheme(options, colorPreference) }
+    : options
+  const hash = hashOgImageOptions(hashable, componentHash, version)
   return `${hash}.${extension}`
 }
 
@@ -41,12 +48,13 @@ export function generateBuildCacheKey(
 export function getBuildCachedImage(
   options: Record<string, any>,
   extension: string,
+  renderer?: string,
 ): Buffer | null {
   const { buildCacheDir } = useOgImageRuntimeConfig()
   if (!buildCacheDir)
     return null
 
-  const cacheKey = generateBuildCacheKey(options, extension)
+  const cacheKey = generateBuildCacheKey(options, extension, renderer)
   const cachePath = join(buildCacheDir, cacheKey)
 
   if (!existsSync(cachePath))
@@ -70,12 +78,13 @@ export function setBuildCachedImage(
   extension: string,
   data: Buffer | Uint8Array,
   maxAgeSeconds: number,
+  renderer?: string,
 ): void {
   const { buildCacheDir } = useOgImageRuntimeConfig()
   if (!buildCacheDir)
     return
 
-  const cacheKey = generateBuildCacheKey(options, extension)
+  const cacheKey = generateBuildCacheKey(options, extension, renderer)
   const cachePath = join(buildCacheDir, cacheKey)
 
   // Ensure cache directory exists
