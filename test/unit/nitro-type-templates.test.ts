@@ -67,6 +67,13 @@ describe('nitro type templates', () => {
     expect(contents).toContain('declare module \'nitropack/types\'')
   })
 
+  it('declares the renderer node hooks', () => {
+    const contents = renderAugmentations(nitroV3)
+
+    expect(contents).toContain('\'nuxt-og-image:satori:vnodes\': (vnodes: VNode')
+    expect(contents).toContain('\'nuxt-og-image:takumi:nodes\': (nodes: import(\'@takumi-rs/core\').Node')
+  })
+
   it('augments the Nitro 3 type entrypoint', () => {
     const contents = renderAugmentations(nitroV3)
 
