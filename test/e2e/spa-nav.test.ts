@@ -29,8 +29,9 @@ describe('sPA navigation og:image', () => {
 
     const initialOgImage = await page.getAttribute('meta[property="og:image"]', 'content')
     expect(initialOgImage).toBeTruthy()
-    // SSR emits the direct URL with the page's title encoded.
-    expect(initialOgImage).toMatch(/title_Page\+A/)
+    // SSR emits the direct URL with the page's title encoded. `+` (the encoded
+    // space) is percent-encoded in the path, see #733.
+    expect(initialOgImage).toContain('title_Page%2BA')
 
     // SPA nav: on SSR deployments the client points at the /_og/r/ resolver so the
     // URL always matches whatever the server would emit for the target route.
