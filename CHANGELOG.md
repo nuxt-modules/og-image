@@ -1,5 +1,15 @@
 # Changelog
 
+## 7.3.1
+
+[Compare changes](https://github.com/nuxt-modules/og-image/compare/v7.3.0...v7.3.1)
+
+### Changes
+
+- Validate per-image `colorScheme` and global `colorPreference` values for browser screenshots. Unsupported values now log a warning and fall back instead of failing the request, and browser screenshot build cache keys now include the resolved color scheme so theme changes invalidate cached screenshots. [#829](https://github.com/nuxt-modules/og-image/pull/829)
+
+Thanks [@tberk](https://github.com/tberk) for the browser screenshot color scheme validation and build cache fix.
+
 ## 7.3.0
 
 [Compare changes](https://github.com/nuxt-modules/og-image/compare/v7.2.1...v7.3.0)
