@@ -1,0 +1,42 @@
+# Octorun pull request review configuration for nuxt-modules/og-image.
+# Enables Stage 0 PR Gate, shadow Stage 1 Direction scoring, live Stage 2
+# bundle-size / CPU-time review on runtime code, and visual-ui review on templates and devtools.
+version: 1
+
+review:
+  roles:
+    - correctness
+    - security
+  ignorePaths:
+    - '**/dist/**'
+    - '**/*.snap'
+
+gate:
+  enabled: true
+  skipProseOnly: true
+  sanityMaxFiles: 3
+  sanityMaxLines: 40
+  directionMode: shadow
+  directionMinLines: 80
+
+checks:
+  - id: bundle-cpu
+    paths:
+      - 'src/**'
+    mode: live
+    metrics:
+      - bundle-size
+      - cpu-time
+      - allocations
+      - tree-shaking
+  - id: visual-ui
+    paths:
+      - 'src/runtime/app/components/**'
+      - 'devtools/**'
+      - 'client/**'
+    mode: live
+    metrics:
+      - layout
+      - accessibility
+      - copy
+      - responsive
