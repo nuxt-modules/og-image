@@ -440,21 +440,25 @@ export default defineNuxtModule<ModuleOptions>({
       addConfigWarning('browser-node')
     }
 
-    let hasNuxtFonts = hasNuxtModule('@nuxt/fonts')
+    let hasNuxtFonts = false
 
-    // Nuxt Fonts 1.0.0 introduced the fonts:resolved hook.
-    if (hasNuxtFonts && !await hasNuxtModuleCompatibility('@nuxt/fonts', '>=1.0.0')) {
-      const version = await getNuxtModuleVersion('@nuxt/fonts')
-      logger.error(
-        `@nuxt/fonts ${version} is not supported. Version 1.0.0+ is required for OG image font extraction.\n`
-        + `Falling back to bundled Inter font.\n\n`
-        + `To fix, update @nuxt/fonts:\n`
-        + `  pnpm add @nuxt/fonts@latest\n\n`
-        + `Or pin to a specific version in package.json:\n`
-        + `  "@nuxt/fonts": "^1.0.0"`,
-      )
-      hasNuxtFonts = false
-    }
+    // Other modules can install Nuxt Fonts after this module's setup.
+    nuxt.hook('modules:done', async () => {
+      hasNuxtFonts = hasNuxtModule('@nuxt/fonts', nuxt)
+      // Nuxt Fonts 1.0.0 introduced the fonts:resolved hook.
+      if (hasNuxtFonts && !await hasNuxtModuleCompatibility('@nuxt/fonts', '>=1.0.0', nuxt)) {
+        const version = await getNuxtModuleVersion('@nuxt/fonts', nuxt)
+        logger.error(
+          `@nuxt/fonts ${version} is not supported. Version 1.0.0+ is required for OG image font extraction.\n`
+          + `Falling back to bundled Inter font.\n\n`
+          + `To fix, update @nuxt/fonts:\n`
+          + `  pnpm add @nuxt/fonts@latest\n\n`
+          + `Or pin to a specific version in package.json:\n`
+          + `  "@nuxt/fonts": "^1.0.0"`,
+        )
+        hasNuxtFonts = false
+      }
+    })
 
     // Warn about wildcard route rules that may break og-image routes
     const routeRules = nuxt.options.routeRules || {}
@@ -1512,9 +1516,7 @@ export async function resolve(event, font, ...options) {
 
     // Loaders for the files @nuxt/fonts serves, collected from `fonts:resolved` below
     const nuxtFontFiles = new Map<string, () => Promise<Buffer>>()
-    const fontContext: NuxtFontsAssetContext | null = hasNuxtFonts
-      ? { readFont: async url => nuxtFontFiles.get(url)?.() }
-      : null
+    const fontContext: NuxtFontsAssetContext = { readFont: async url => nuxtFontFiles.get(url)?.() }
     let fontProcessingDone = false
     // What the font list was last built from: the resolved families OG images need, and the
     // weights and styles components use. Undefined before the first build.
@@ -1673,7 +1675,7 @@ ${fontStateGetter('getFonts', 'fonts')}`
               publicDir: nitro.options.output.publicDir,
               staticFontCacheDir,
               baseURL: nuxt.options.app.baseURL,
-              readNuxtFont: fontContext?.readFont,
+              readNuxtFont: fontContext.readFont,
             })
             nitro.options.serverAssets.push({ baseName: OG_IMAGE_FONT_ASSETS, dir })
           },
@@ -1734,16 +1736,18 @@ ${fontStateGetter('getResolvedFontPaths', 'resolvedFontPaths')}
 export const staticFontCacheDir = ${JSON.stringify(getStaticFontCacheDir(nuxt.options.buildDir))}`
     }
 
+    // Register before all modules finish, so setup-time font reports are also collected.
+    nuxt.hook('fonts:resolved' as any, (font: { fontFamily: string, fonts: ResolvedFontFace[], files: Array<{ url: string, readFont: () => Promise<Buffer> }> }) => {
+      fontState.resolvedFaces!.set(font.fontFamily, font.fonts)
+      for (const file of font.files)
+        nuxtFontFiles.set(file.url, file.readFont)
+      refreshDevFonts()
+    })
     // Convert static Nuxt Fonts WOFF2 assets to TTF for Satori.
     // Variable Satori fonts still need provider-resolved static fallbacks.
-    if (hasNuxtFonts) {
-      // @nuxt/fonts v1+: every resolved family, including ones only used in CSS
-      nuxt.hook('fonts:resolved' as any, (font: { fontFamily: string, fonts: ResolvedFontFace[], files: Array<{ url: string, readFont: () => Promise<Buffer> }> }) => {
-        fontState.resolvedFaces!.set(font.fontFamily, font.fonts)
-        for (const file of font.files)
-          nuxtFontFiles.set(file.url, file.readFont)
-        refreshDevFonts()
-      })
+    nuxt.hook('modules:done', () => {
+      if (!hasNuxtFonts)
+        return
       // Production reports each family before Nitro builds. Development resolves lazily.
       warnWhenFontsUnreported({
         nuxt,
@@ -1799,7 +1803,7 @@ export const staticFontCacheDir = ${JSON.stringify(getStaticFontCacheDir(nuxt.op
           logger,
         })
       })
-    }
+    })
 
     registerTypeTemplates({
       nuxt,
