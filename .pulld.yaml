@@ -1,4 +1,4 @@
-# Octorun pull request review configuration for nuxt-modules/og-image.
+# Pulld pull request review configuration for nuxt-modules/og-image.
 # Enables Stage 0 PR Gate, shadow Stage 1 Direction scoring, live Stage 2
 # bundle-size / CPU-time review on runtime code, and visual-ui review on templates and devtools.
 version: 1
