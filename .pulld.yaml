@@ -2,6 +2,10 @@
 # Enables Stage 0 PR Gate, live Stage 1 Direction scoring, live Stage 2
 # bundle-size / CPU-time review on runtime code, and visual-ui review on templates and devtools.
 version: 1
+preset: strict
+prConformance:
+  authors:
+    - harlan-zw
 
 review:
   roles:
