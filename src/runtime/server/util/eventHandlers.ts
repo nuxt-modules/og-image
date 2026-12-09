@@ -385,6 +385,8 @@ function sendVideoRange(e: H3Event, video: BufferSource | Buffer | Uint8Array) {
       return video
     case 'Unsatisfiable':
       setResponseStatus(e, 416)
+      // The cached video sets a long-lived policy. A range error must not keep it.
+      setHeader(e, 'Cache-Control', 'no-store')
       setHeader(e, 'Content-Range', `bytes */${bytes.byteLength}`)
       return ''
     case 'Partial':
