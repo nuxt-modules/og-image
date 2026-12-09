@@ -5,8 +5,7 @@ import { extractOgImageUrl } from '../utils'
 
 const { resolve } = createResolver(import.meta.url)
 
-// The `/_og/d/**` and `/_og/r/**` route rules send a long-lived `immutable` policy.
-// An error must replace it, or a CDN can keep a transient failure for the whole TTL.
+// A CDN must not keep a transient failure, such as a render timeout, for the whole cache TTL.
 await setup({
   rootDir: resolve('../fixtures/basic'),
   server: true,
@@ -59,9 +58,9 @@ describe('error responses are not cacheable', () => {
     expectNotStored(res)
   }, 60000)
 
-  it('resolver endpoint: success keeps the route rule policy', async () => {
+  it('resolver endpoint: success revalidates the redirect', async () => {
     const res = await fetch('/_og/r/satori', { redirect: 'manual' })
     expect(res.status).toBe(302)
-    expect(res.headers.get('cache-control')).toContain('max-age=')
+    expect(res.headers.get('cache-control')).toBe('public, max-age=0, s-maxage=300, stale-while-revalidate=259200')
   }, 60000)
 })

@@ -998,48 +998,12 @@ export default defineNuxtModule<ModuleOptions>({
       handler: resolve('./runtime/server/routes/resolve'),
     })
 
-    // Auto-configure cache-control headers for OG image endpoints so CDNs
-    // get correct caching policy at the routing layer. We deliberately set
-    // only `headers` — no `swr`/`isr`/`cache` — because Nitro's
-    // cachedEventHandler wraps the handler in a proxied event with stripped
-    // headers AND JSON-serializes the response body, which corrupts binary
-    // PNG output (see #578). The image handler also sets its own Cache-Control
-    // on successful responses; these route rules surface the policy at the
-    // routing layer and cover the resolver endpoint, which redirects without
-    // emitting headers of its own.
+    // Prerendered images are static files, so only a route rule can give them a cache policy.
+    // `/_og/d/**` and `/_og/r/**` set their success policy in the handler instead. Nitro 3 writes
+    // route rule headers after the handler returns, which would replace the `no-store` on errors.
+    // Only `headers` is set, because `swr`/`isr`/`cache` JSON-serialize binary PNG output (see #578).
     if (!nuxt.options.dev) {
       nuxt.options.routeRules = nuxt.options.routeRules || {}
-
-      const ttl = config.cacheMaxAgeSeconds ?? config.defaults?.cacheMaxAgeSeconds ?? 60 * 60 * 24 * 3
-      // Skip the dynamic/resolver cache rules entirely when caching is
-      // disabled (ttl <= 0). Setting `max-age=0, immutable` would conflict
-      // with the handler's `no-cache, no-store, must-revalidate` policy and
-      // re-enable caching depending on header-override order.
-      if (ttl > 0) {
-        // Dynamic URLs are content-addressed (encoded params + component hash),
-        // so the response is effectively immutable for a given URL — stale
-        // revalidation would just return identical bytes. Use `immutable` with
-        // the configured TTL instead.
-        const dynamicCacheControl = `public, max-age=${ttl}, s-maxage=${ttl}, immutable`
-
-        const ogDynamicRule = nuxt.options.routeRules['/_og/d/**']
-        if (!ogDynamicRule?.swr && !ogDynamicRule?.isr && !ogDynamicRule?.cache && !ogDynamicRule?.headers) {
-          nuxt.options.routeRules['/_og/d/**'] = defu(
-            nuxt.options.routeRules['/_og/d/**'] || {},
-            { headers: { 'cache-control': dynamicCacheControl } },
-          )
-        }
-
-        for (const route of ['/_og/r/**', '/_og/r.png']) {
-          const ogResolveRule = nuxt.options.routeRules[route]
-          if (!ogResolveRule?.swr && !ogResolveRule?.isr && !ogResolveRule?.cache && !ogResolveRule?.headers) {
-            nuxt.options.routeRules[route] = defu(
-              nuxt.options.routeRules[route] || {},
-              { headers: { 'cache-control': dynamicCacheControl } },
-            )
-          }
-        }
-      }
 
       const ogStaticRule = nuxt.options.routeRules['/_og/s/**']
       if (!ogStaticRule?.swr && !ogStaticRule?.isr && !ogStaticRule?.cache && !ogStaticRule?.headers) {
