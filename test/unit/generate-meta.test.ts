@@ -52,4 +52,27 @@ describe('generateMeta', () => {
     expect(tagNames(meta)).toContain('twitter:card')
     expect(tagNames(meta)).not.toContain('og:image')
   })
+
+  function imageType(imageUrl: string, opts: OgImageOptions = {}) {
+    const tag = generateMeta(imageUrl, opts).find(m => 'property' in m && m.property === 'og:image:type')
+    return tag ? (typeof tag.content === 'function' ? tag.content() : tag.content) : undefined
+  }
+
+  it('maps the URL extension to its MIME type', () => {
+    expect(imageType('https://example.com/_og/s/abc.png')).toBe('image/png')
+    expect(imageType('https://example.com/photo.JPG')).toBe('image/jpeg')
+    expect(imageType('https://example.com/photo.jpeg?w=1200')).toBe('image/jpeg')
+    expect(imageType('https://example.com/photo.webp')).toBe('image/webp')
+    expect(imageType('https://example.com/logo.svg')).toBe('image/svg+xml')
+  })
+
+  it('omits the type when a prebuilt URL has no known image extension', () => {
+    expect(imageType('https://cdn.example.com/img/abc123?w=1200')).toBeUndefined()
+    expect(imageType('https://example.com/og/')).toBeUndefined()
+    expect(imageType('https://example.com/file.php')).toBeUndefined()
+  })
+
+  it('falls back to the configured extension for an extensionless URL', () => {
+    expect(imageType('https://example.com/_og/r/blog/post', { extension: 'jpeg' })).toBe('image/jpeg')
+  })
 })

@@ -48,7 +48,10 @@ export function generateMeta(url: OgImagePrebuilt['url'] | string, resolvedOptio
 
   if (!isTwitterOnly) {
     meta.push({ property: 'og:image', content: url })
-    meta.push({ property: 'og:image:type', content: () => `image/${getExtension(toValue(url) as string) || resolvedOptions.extension}` })
+    const type = getImageMimeType(toValue(url) as string, resolvedOptions.extension)
+    // A prebuilt URL can have no file extension. A guessed type would be invalid.
+    if (type)
+      meta.push({ property: 'og:image:type', content: type })
   }
 
   if (resolvedOptions.width) {
@@ -173,11 +176,40 @@ export function withoutQuery(path: string) {
   return path.split('?')[0]
 }
 
-export function getExtension(path: string) {
-  path = withoutQuery(path)!
-  const lastSegment = (path.split('/').pop() || path)
-  const extension = lastSegment.split('.').pop() || lastSegment
-  if (extension === 'jpg')
-    return 'jpeg'
-  return extension
+const IMAGE_MIME_TYPES: Record<string, string> = {
+  png: 'image/png',
+  jpg: 'image/jpeg',
+  jpeg: 'image/jpeg',
+  webp: 'image/webp',
+  gif: 'image/gif',
+  avif: 'image/avif',
+  svg: 'image/svg+xml',
+}
+
+/**
+ * MIME type of an image URL, read from its file extension.
+ * A URL without an extension uses `fallbackExtension`. An unknown extension returns `undefined`.
+ */
+export function getImageMimeType(url: string, fallbackExtension?: string): string | undefined {
+  const lastSegment = withoutQuery(url)!.split('/').pop() || ''
+  const dot = lastSegment.lastIndexOf('.')
+  const extension = dot === -1 ? fallbackExtension : lastSegment.slice(dot + 1)
+  return extension ? IMAGE_MIME_TYPES[extension.toLowerCase()] : undefined
+}
+
+// A prebuilt image has its own size and format, so these defaults would describe a different image.
+const PREBUILT_SKIPPED_DEFAULTS = new Set(['width', 'height', 'extension'])
+
+/**
+ * Fill each option the caller left `undefined` from the module defaults.
+ * A prebuilt `url` image does not take the default size or extension.
+ */
+export function applyOgImageDefaults<T extends object>(options: T, defaults: Record<string, unknown>): T {
+  const target = options as Record<string, unknown>
+  const isPrebuilt = !!target.url
+  for (const key in defaults) {
+    if (target[key] === undefined && !(isPrebuilt && PREBUILT_SKIPPED_DEFAULTS.has(key)))
+      target[key] = defaults[key]
+  }
+  return options
 }
