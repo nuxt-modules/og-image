@@ -12,11 +12,16 @@ import { html } from '../og-image/templates/html'
 import { useOgImageRuntimeConfig } from '../utils'
 import { parseByteRange } from './byteRange'
 import { useOgImageBufferCache } from './cache'
+import { withUncacheableErrors } from './errorCacheControl'
 import { warnPublishUnavailable } from './publishWarnings'
 import { parsePurgeRequest } from './purge'
 import { getEventQuery } from './query'
 
-export async function imageEventHandler(e: H3Event) {
+export function imageEventHandler(e: H3Event) {
+  return withUncacheableErrors(e, () => handleImageRequest(e))
+}
+
+async function handleImageRequest(e: H3Event) {
   const reqStart = performance.now()
   const ctx = await resolveContext(e).catch((err: any) => {
     logger.error(`resolveContext error for ${e.path}:`, err?.message || err)
