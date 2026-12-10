@@ -9,7 +9,8 @@ import { getPublishedImageCache, getPublishedImageCacheKey } from '../../src/run
 import { imageEventHandler } from '../../src/runtime/server/util/eventHandlers'
 import { createTimings } from '../../src/runtime/server/util/timings'
 
-const { resolveContext, useOgImageBufferCache, useStorage, useOgImageRuntimeConfig, warn } = vi.hoisted(() => ({
+const { compatibility, resolveContext, useOgImageBufferCache, useStorage, useOgImageRuntimeConfig, warn } = vi.hoisted(() => ({
+  compatibility: {} as { sharp?: false },
   resolveContext: vi.fn(),
   useOgImageBufferCache: vi.fn(),
   useStorage: vi.fn(),
@@ -50,6 +51,7 @@ vi.mock('#nuxtseo/h3', () => ({
 }))
 vi.mock('#site-config/server/composables/getSiteConfig', () => ({ getSiteConfig: () => ({ url: 'http://localhost' }) }))
 vi.mock('#nuxtseo/nitro', () => ({ useStorage }))
+vi.mock('#og-image/compatibility', () => ({ default: compatibility }))
 vi.mock('../../src/runtime/server/og-image/context', () => ({ resolveContext }))
 vi.mock('../../src/runtime/server/util/cache', () => ({ useOgImageBufferCache }))
 vi.mock('../../src/runtime/server/utils', () => ({ useOgImageRuntimeConfig }))
@@ -111,6 +113,7 @@ function setupPublishing({ secret }: { secret?: string } = {}) {
 
 beforeEach(() => {
   vi.resetAllMocks()
+  delete compatibility.sharp
   useOgImageRuntimeConfig.mockReturnValue({})
   resolveContext.mockResolvedValue({
     timings: createTimings(),
@@ -540,5 +543,47 @@ describe('imageEventHandler og:video', () => {
     finish(image)
     expect(await requests[1]).toBe(image)
     expect(createImage).toHaveBeenCalledTimes(3)
+  })
+})
+
+describe('imageEventHandler JPEG without sharp', () => {
+  function jpegRequest(rendererName: string) {
+    useOgImageBufferCache.mockResolvedValue({ cachedItem: undefined, update: vi.fn() })
+    const createImage = vi.fn(async (ctx: { extension: string }) => Buffer.from(ctx.extension))
+    resolveContext.mockResolvedValue({
+      timings: createTimings(),
+      key: 'jpeg-image',
+      extension: 'jpeg',
+      renderer: { name: rendererName, supportedFormats: ['png', 'jpeg', 'jpg'], createImage },
+      options: {},
+    })
+    const event = nodeEvent()
+    event.path = '/_og/d/c_Test.jpeg'
+    return { event, createImage }
+  }
+
+  it('renders Satori JPEG requests as PNG when the runtime has no sharp', async () => {
+    compatibility.sharp = false
+    const { event } = jpegRequest('satori')
+
+    expect(await imageEventHandler(event)).toEqual(Buffer.from('png'))
+    expect(event.node.res.getHeader('Content-Type')).toBe('image/png')
+  })
+
+  it('caches the PNG fallback apart from JPEG bytes that another deployment cached', async () => {
+    compatibility.sharp = false
+    const { event } = jpegRequest('satori')
+
+    await imageEventHandler(event)
+    expect(useOgImageBufferCache.mock.calls[0]![0].key).not.toBe('jpeg-image')
+  })
+
+  it('keeps JPEG for renderers that encode it without sharp', async () => {
+    compatibility.sharp = false
+    const { event } = jpegRequest('takumi')
+
+    expect(await imageEventHandler(event)).toEqual(Buffer.from('jpeg'))
+    expect(event.node.res.getHeader('Content-Type')).toBe('image/jpeg')
+    expect(useOgImageBufferCache.mock.calls[0]![0].key).toBe('jpeg-image')
   })
 })
