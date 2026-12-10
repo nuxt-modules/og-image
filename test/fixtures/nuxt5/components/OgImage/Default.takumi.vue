@@ -12,7 +12,7 @@ if (useRequestHeader('x-og-image-test') !== 'forwarded')
 </script>
 
 <template>
-  <div style="display: flex; width: 100%; height: 100%; align-items: center; justify-content: center; background: #020420; color: white;">
+  <div style="display: flex; width: 100%; height: 100%; align-items: center; justify-content: center; background: #020420; color: white; font-family: 'Inter';">
     <h1 style="font-size: 64px;">
       {{ title }}
     </h1>

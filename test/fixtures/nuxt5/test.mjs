@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { spawn } from 'node:child_process'
 import { once } from 'node:events'
-import { mkdir, readFile, writeFile } from 'node:fs/promises'
+import { mkdir, readFile, rm, writeFile } from 'node:fs/promises'
 import { createServer } from 'node:net'
 import pixelmatch from 'pixelmatch'
 import { PNG } from 'pngjs'
@@ -54,6 +54,8 @@ async function main() {
     const prepareOutput = await run('nuxt', ['prepare', 'no-renderer'], { NUXT_TEST_CACHE_OBJECT: objectCache })
     assert.doesNotMatch(prepareOutput, /"storage" option is deprecated/, 'Nuxt 5 prepare without renderers used deprecated storage configuration')
   }
+  // A font cached by an earlier build reaches the manifest, so start without the cache.
+  await rm(new URL('node_modules/.cache/nuxt/.nuxt/cache/og-image/static-fonts/', import.meta.url), { recursive: true, force: true })
   const buildOutput = await run('nuxt', ['build'])
   assert.doesNotMatch(buildOutput, /"storage" option is deprecated/, 'Nuxt 5 build used deprecated storage configuration')
   assert.doesNotMatch(buildOutput, /\[UNRESOLVED_IMPORT\]|Could not resolve ['"](?:nitropack\/runtime|h3)['"]/, 'Nuxt 5 build emitted a legacy Nitro import warning')
@@ -167,6 +169,12 @@ async function main() {
     const satoriImage = PNG.sync.read(Buffer.from(await satoriResponse.arrayBuffer()))
     assert.equal(satoriImage.width, 1200)
     assert.equal(satoriImage.height, 600)
+
+    // The build downloads Lobster because @nuxt/fonts does not resolve it.
+    // Nitro 3 serves only the files in its public asset manifest.
+    const downloadedFont = await fetch(`${origin}/_og-static-fonts/Lobster-400-normal.ttf`)
+    assert.equal(downloadedFont.status, 200, 'Downloaded OG image font is not served')
+    assert.equal(downloadedFont.headers.get('content-type'), 'font/ttf')
   }
   finally {
     server.kill()

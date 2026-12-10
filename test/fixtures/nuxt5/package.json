@@ -7,6 +7,7 @@
     "test": "nuxt prepare && vue-tsc --noEmit -p .nuxt/tsconfig.app.json && vue-tsc --noEmit -p .nuxt/tsconfig.node.json && vue-tsc --noEmit -p .nuxt/tsconfig.server.json && node test.mjs"
   },
   "dependencies": {
+    "@nuxt/fonts": "catalog:",
     "@resvg/resvg-js": "catalog:",
     "@takumi-rs/core": "catalog:",
     "nitro": "catalog:",

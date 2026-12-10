@@ -1756,15 +1756,32 @@ export const staticFontCacheDir = ${JSON.stringify(getStaticFontCacheDir(nuxt.op
       // Explicitly copy all static fonts (bundled Inter + fontless downloads) to output.
       // Nitro publicAssets may not copy module-provided directories on all presets
       // (e.g. cloudflare-durable), so we ensure they're always in the output.
-      nuxt.hook('nitro:build:public-assets' as any, async (nitro: any) => {
+      async function copyStaticFonts(outputPublicDir: string) {
         // Resolving the list downloads the families @nuxt/fonts did not resolve.
-        // Nitro bundles the server after this hook, so a clean build copies them only from here.
         await getFontList()
         copyStaticFontsToOutput({
           buildDir: nuxt.options.buildDir,
           bundledFontsDir: resolve('./runtime/public/_og-fonts'),
-          outputPublicDir: nitro.options.output.publicDir,
+          outputPublicDir,
           logger,
+        })
+      }
+      // Nitro 2 calls this hook before it bundles the server.
+      nuxt.hook('nitro:build:public-assets' as any, async (nitro: any) => {
+        await copyStaticFonts(nitro.options.output.publicDir)
+      })
+      // Nitro 3 calls the hook above after it builds the public asset manifest, so it never serves
+      // a font copied there. The manifest is built while the server bundles, so copy at bundle start.
+      nuxt.hook('nitro:init', (nitro) => {
+        if (nuxt.options.dev)
+          return
+        nitro.hooks.hook('rollup:before', (_, rollupConfig) => {
+          rollupConfig.plugins = [rollupConfig.plugins, {
+            name: 'og-image-static-fonts',
+            async buildStart() {
+              await copyStaticFonts(nitro.options.output.publicDir)
+            },
+          }]
         })
       })
     })
