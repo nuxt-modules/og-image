@@ -8,7 +8,7 @@
 [![Nuxt][nuxt-src]][nuxt-href]
 [![Skill repository on skilld.dev][skilld-src]][skilld-href]
 
-Nuxt OG Image allows you to easily generate OG Images using either Vue components or screenshots of your pages.
+Nuxt OG Image generates OG images from Vue components or from screenshots of your pages.
 
 OG Images are known to improve click-through rates on social media.
 
@@ -32,7 +32,7 @@ need this module.
 - ▲ Render using [Satori](https://github.com/vercel/satori) or [Takumi](https://github.com/kane50613/takumi): Tailwind / [UnoCSS](https://unocss.dev) with your theme, Google fonts, 11 emoji families and more.
 - 🤖 Or prerender using the Browser: Supporting painless, complex templates
 - 📸 Feeling lazy? Generate screenshots for every page: hide elements, wait for animations, and more
-- ⚙️ Works on the edge: Vercel Edge, Netlify Edge and Cloudflare Workers
+- ⚙️ Works on the edge: Vercel Edge, Netlify Edge, and Cloudflare Workers
 
 ## Installation
 
