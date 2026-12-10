@@ -12,3 +12,6 @@ defineOgImage('CustomFonts', { title: 123 })
 
 // @err: invalid colorMode value (should be 'dark' | 'light')
 defineOgImage('CustomFonts', { colorMode: 'blue' })
+
+// @err: svg is not an og:image format
+defineOgImage('CustomFonts', {}, { extension: 'svg' })

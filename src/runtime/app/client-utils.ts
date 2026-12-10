@@ -8,7 +8,7 @@ import { toValue } from 'vue'
 import { hasServerRuntime } from '#build/nuxt-og-image/client-config.mjs'
 import { componentHashes, defaultComponentName } from '#build/nuxt-og-image/component-hashes.mjs'
 import { createSitePathResolver } from '#site-config/app'
-import { applyOgImageDefaults, buildOgImageUrl, generateMeta, separateProps, withoutVideo } from '../shared'
+import { applyOgImageDefaults, buildOgImageUrl, dropUnsupportedExtension, generateMeta, resolveOgImageExtension, separateProps, withoutVideo } from '../shared'
 
 // Per-head-client map of active useHead entries, keyed by og key. Scoped to the
 // Nuxt app via its head instance (released automatically when the head GCs).
@@ -160,6 +160,8 @@ export function clientProcessOgImageOptions(
       continue
     const validOptions = resolved as OgImageOptions | OgImagePrebuilt
 
+    // The server render already warned about an unsupported extension.
+    dropUnsupportedExtension(validOptions)
     applyOgImageDefaults(validOptions, defaults)
 
     if (route.query && (validOptions as OgImageOptionsInternal).component === 'PageScreenshot')
@@ -187,7 +189,7 @@ export function clientProcessOgImageOptions(
     // Pure SSG: rebuild the static /_og/s/ URL locally. Matches the prerendered
     // file as long as options line up with what SSR emitted.
     const opts = separateProps(defu(validOptions, defaults)) as OgImageOptionsInternal
-    const extension = opts.extension || defaults?.extension || 'png'
+    const extension = resolveOgImageExtension(opts.extension, defaults?.extension)
     const urlOpts: Record<string, any> = { ...opts, _path: basePath }
     const componentName = opts.component || defaultComponentName
     const componentHash = componentName ? componentHashes[componentName] : undefined

@@ -56,6 +56,7 @@ import { getNuxtModuleOptions, isNuxtGenerate } from './kit.ts'
 import { addComponentWarning, addConfigWarning, emitWarnings, hasWarnings, REMOVED_CONFIG } from './migrations/warnings.ts'
 import { onInstall, onUpgrade } from './onboarding.ts'
 import { logger } from './runtime/logger.ts'
+import { parseOgImageExtensionConfig } from './runtime/shared/extension.ts'
 import { OG_IMAGE_FONT_ASSETS } from './runtime/shared/font-assets.ts'
 import { hasPublishMount, parsePublishConfig } from './runtime/shared/publish.ts'
 import { registerTypeTemplates } from './templates.ts'
@@ -410,6 +411,16 @@ export default defineNuxtModule<ModuleOptions>({
       if (parsed._tag === 'Err')
         throw new Error(`[nuxt-og-image] ${parsed.reason}`)
       config.publish = parsed.value
+    }
+
+    // A build error, not a fallback: a fallback would change every og:image URL without notice.
+    // `nuxt prepare` runs on install, so it only warns there.
+    const extensionConfig = parseOgImageExtensionConfig(config.defaults, nuxt.options.routeRules)
+    if (extensionConfig._tag === 'Err') {
+      const message = `[nuxt-og-image] ${extensionConfig.reason} See https://nuxtseo.com/og-image/migration-guide/v8`
+      if (!nuxt.options._prepare)
+        throw new Error(message)
+      logger.warn(message)
     }
 
     // Resolve top-level cacheMaxAgeSeconds into defaults
