@@ -552,6 +552,7 @@ describe('imageEventHandler JPEG without sharp', () => {
     const createImage = vi.fn(async (ctx: { extension: string }) => Buffer.from(ctx.extension))
     resolveContext.mockResolvedValue({
       timings: createTimings(),
+      key: 'jpeg-image',
       extension: 'jpeg',
       renderer: { name: rendererName, supportedFormats: ['png', 'jpeg', 'jpg'], createImage },
       options: {},
@@ -569,11 +570,20 @@ describe('imageEventHandler JPEG without sharp', () => {
     expect(event.node.res.getHeader('Content-Type')).toBe('image/png')
   })
 
+  it('caches the PNG fallback apart from JPEG bytes that another deployment cached', async () => {
+    compatibility.sharp = false
+    const { event } = jpegRequest('satori')
+
+    await imageEventHandler(event)
+    expect(useOgImageBufferCache.mock.calls[0]![0].key).not.toBe('jpeg-image')
+  })
+
   it('keeps JPEG for renderers that encode it without sharp', async () => {
     compatibility.sharp = false
     const { event } = jpegRequest('takumi')
 
     expect(await imageEventHandler(event)).toEqual(Buffer.from('jpeg'))
     expect(event.node.res.getHeader('Content-Type')).toBe('image/jpeg')
+    expect(useOgImageBufferCache.mock.calls[0]![0].key).toBe('jpeg-image')
   })
 })

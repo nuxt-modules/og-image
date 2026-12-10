@@ -51,8 +51,11 @@ async function renderOgImage(e: H3Event, ctx: Exclude<Awaited<ReturnType<typeof 
 
   // Satori encodes JPEG with sharp. Without sharp at runtime, the build warns that JPEG renders as PNG.
   // Prerender writes a `.jpeg` file that static hosts serve as JPEG, so it keeps failing there.
-  if (!import.meta.prerender && ctx.renderer.name === 'satori' && compatibility.sharp === false && (ctx.extension === 'jpeg' || ctx.extension === 'jpg'))
+  if (!import.meta.prerender && ctx.renderer.name === 'satori' && compatibility.sharp === false && (ctx.extension === 'jpeg' || ctx.extension === 'jpg')) {
     ctx.extension = 'png'
+    // A shared cache may hold JPEG bytes for this URL from a deployment with sharp.
+    ctx.key = `${ctx.key}:png`
+  }
   const { isDevToolsContextRequest, extension, renderer } = ctx
   const config = useOgImageRuntimeConfig(e)
   const { debug, baseCacheKey, security, publish } = config
