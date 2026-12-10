@@ -1770,8 +1770,9 @@ export const staticFontCacheDir = ${JSON.stringify(getStaticFontCacheDir(nuxt.op
       nuxt.hook('nitro:build:public-assets' as any, async (nitro: any) => {
         await copyStaticFonts(nitro.options.output.publicDir)
       })
-      // Nitro 3 calls the hook above after it builds the public asset manifest, so it never serves
-      // a font copied there. The manifest is built while the server bundles, so copy at bundle start.
+      // Some Nuxt 5 nightlies (5.0.0-2610111729) call the hook above on `compiled`, after Nitro 3
+      // builds its public asset manifest, so Nitro never serves a font copied there. Later nightlies
+      // call it before the server bundle. Copying at bundle start works with both.
       nuxt.hook('nitro:init', (nitro) => {
         if (nuxt.options.dev)
           return
