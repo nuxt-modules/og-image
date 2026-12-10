@@ -1,6 +1,7 @@
 import type { H3Event } from '#nuxtseo/h3'
 import { appendResponseHeader, createError, getRequestHeader, getRequestHost, H3Error, sendRedirect, setHeader, setResponseStatus } from '#nuxtseo/h3'
 import { useStorage } from '#nuxtseo/nitro'
+import compatibility from '#og-image/compatibility'
 import { getSiteConfig } from '#site-config/server/composables/getSiteConfig'
 import { logger } from '../../logger'
 import { getBuildCachedImage, setBuildCachedImage } from '../og-image/cache/buildCache'
@@ -48,6 +49,9 @@ async function handleImageRequest(e: H3Event) {
 async function renderOgImage(e: H3Event, ctx: Exclude<Awaited<ReturnType<typeof resolveContext>>, H3Error>) {
   const timings = ctx.timings
 
+  // Satori encodes JPEG with sharp. Without sharp at runtime, the build warns that JPEG renders as PNG.
+  if (ctx.renderer.name === 'satori' && compatibility.sharp === false && (ctx.extension === 'jpeg' || ctx.extension === 'jpg'))
+    ctx.extension = 'png'
   const { isDevToolsContextRequest, extension, renderer } = ctx
   const config = useOgImageRuntimeConfig(e)
   const { debug, baseCacheKey, security, publish } = config
