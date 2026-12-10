@@ -20,7 +20,7 @@ import * as fs from 'node:fs'
 import { existsSync } from 'node:fs'
 import { mkdir, readFile, rename, stat, writeFile } from 'node:fs/promises'
 import { fileURLToPath, pathToFileURL } from 'node:url'
-import { addComponentsDir, addImports, addPlugin, addServerHandler, addServerImports, addServerPlugin, addTemplate, addVitePlugin, createResolver, defineNuxtModule, getLayerDirectories, getNitroVersion, getNuxtModuleVersion, hasNuxtModule, hasNuxtModuleCompatibility, updateTemplates } from '@nuxt/kit'
+import { addComponentsDir, addImports, addNitroPlugin, addPlugin, addServerHandler, addServerImports, addTemplate, addVitePlugin, createResolver, defineNuxtModule, getLayerDirectories, getNuxtModuleVersion, hasNuxtModule, hasNuxtModuleCompatibility, updateTemplates } from '@nuxt/kit'
 import { defu } from 'defu'
 import { fnv1a64Base36 } from 'fnv1a-64'
 import { findPackageJSON, setupNitroRuntimeCompatibility, setupRuntimeAliases } from 'nuxtseo-shared/kit'
@@ -2054,9 +2054,13 @@ export const staticFontCacheDir = ${JSON.stringify(getStaticFontCacheDir(nuxt.op
       addServerHandler({ middleware: true, handler: resolve('./runtime/server/middleware/signing') })
     }
     if (nuxt.options.build && config.publish && !config.zeroRuntime)
-      addServerPlugin(resolve('./runtime/server/plugins/publish'))
-    if (nuxt.options.dev)
-      addServerPlugin(resolve(getNitroVersion(nuxt) === 3 ? './runtime/server/plugins/auto-eject-nitro3' : './runtime/server/plugins/auto-eject'))
+      addNitroPlugin(resolve('./runtime/server/plugins/publish'))
+    if (nuxt.options.dev) {
+      addNitroPlugin({
+        nitro2: resolve('./runtime/server/plugins/auto-eject'),
+        nitro3: resolve('./runtime/server/plugins/auto-eject-nitro3'),
+      })
+    }
     // always call this as we may have routes only discovered at build time
     setupPrerenderHandler(config, resolver, getDetectedRenderers)
 
