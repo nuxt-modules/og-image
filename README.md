@@ -29,17 +29,25 @@ need this module.
 
 - ✨ Create an `og:image` using the built-in templates or make your own with Vue components
 - 🎨 Design and test your `og:image` in the Nuxt DevTools OG Image Playground with full HMR
-- ▲ Render using [Satori](https://github.com/vercel/satori) or [Takumi](https://github.com/kane50613/takumi): Tailwind / [UnoCSS](https://unocss.dev) with your theme, Google fonts, 6 emoji families and more.
+- ▲ Render using [Satori](https://github.com/vercel/satori) or [Takumi](https://github.com/kane50613/takumi): Tailwind / [UnoCSS](https://unocss.dev) with your theme, Google fonts, 11 emoji families and more.
 - 🤖 Or prerender using the Browser: Supporting painless, complex templates
 - 📸 Feeling lazy? Generate screenshots for every page: hide elements, wait for animations, and more
 - ⚙️ Works on the edge: Vercel Edge, Netlify Edge and Cloudflare Workers
 
 ## Installation
 
-Install `nuxt-og-image` dependency to your project:
+Use Nuxt 4.6.1+ or Nuxt 5, and Node 22.22.3+, 24.15.0+, or 26+.
+
+Add the module to your project:
 
 ```bash
 npx nuxt module add og-image
+```
+
+Install a renderer. Without one, the module keeps OG images off.
+
+```bash
+npx nuxt-og-image enable takumi
 ```
 
 > [!TIP]
@@ -49,7 +57,7 @@ npx nuxt module add og-image
 
 ## Documentation
 
-[📖 Read the full documentation](https://nuxtseo.com/og-image/getting-started/installation) for more information.
+[📖 Read the full documentation](https://nuxtseo.com/docs/og-image/getting-started/installation) for more information.
 
 ## Demos
 
