@@ -21,7 +21,7 @@ const mocks = vi.hoisted(() => ({
   app: { isHydrating: true },
   config: {
     'app': { baseURL: '/', cdnURL: '' },
-    'public': { 'nuxt-og-image': {} },
+    'public': { 'nuxt-og-image': {} as Record<string, unknown> },
     'nuxt-og-image': {
       defaults: { width: 1200, height: 600 },
       includeTwitter: true,
@@ -95,6 +95,7 @@ beforeEach(() => {
   mocks.rendered = []
   mocks.app.isHydrating = true
   mocks.config['nuxt-og-image'].includeTwitter = true
+  mocks.config.public['nuxt-og-image'] = {}
   mocks.config['nuxt-og-image'].security = { secret: '', strict: false }
   mocks.head.use(TemplateParamsPlugin)
   mocks.head.use(InferSeoMetaPlugin())
@@ -124,6 +125,27 @@ describe('hydration image metadata', () => {
     defineOgImageRaw({ url: 'https://cdn.example.com/static.png' })
     expect(images()).toEqual(['https://cdn.example.com/static.png'])
     expect(card()).toBe('summary')
+  })
+
+  it('does not give a prebuilt URL the default image size', () => {
+    mocks.config.public['nuxt-og-image'] = { defaults: { width: 1200, height: 600, extension: 'png' } }
+    hydrate()
+    mocks.app.isHydrating = false
+    defineOgImageRaw({ url: 'https://cdn.example.com/photo.jpg' })
+    renderDOMHead(mocks.head)
+    expect(document.querySelector('meta[property="og:image"]')).not.toBeNull()
+    expect(document.querySelector('meta[property="og:image:width"]')).toBeNull()
+    expect(document.querySelector('meta[property="og:image:height"]')).toBeNull()
+  })
+
+  it('keeps the size a prebuilt URL passes', () => {
+    mocks.config.public['nuxt-og-image'] = { defaults: { width: 1200, height: 600, extension: 'png' } }
+    hydrate()
+    mocks.app.isHydrating = false
+    defineOgImageRaw({ url: 'https://cdn.example.com/photo.jpg', width: 800, height: 400 })
+    renderDOMHead(mocks.head)
+    expect(document.querySelector<HTMLMetaElement>('meta[property="og:image:width"]')?.content).toBe('800')
+    expect(document.querySelector<HTMLMetaElement>('meta[property="og:image:height"]')?.content).toBe('400')
   })
 
   it('keeps separate image variants through repeated hydration calls', () => {

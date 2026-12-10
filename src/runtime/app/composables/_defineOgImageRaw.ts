@@ -2,6 +2,7 @@ import type { ResolvableMeta, VueHeadClient } from '@unhead/vue'
 import type { DefineOgImageInput, OgImageOptions, OgImageOptionsInternal, OgImagePrebuilt } from '../../types'
 import { createError, injectHead, useError, useNuxtApp, useRequestEvent, useRoute, useState } from 'nuxt/app'
 import { toValue } from 'vue'
+import { applyOgImageDefaults } from '../../shared'
 import { clientProcessOgImageOptions } from '../client-utils'
 import { createOgImageMeta, getOgImagePath, setHeadOgImagePrebuilt, useOgImageRuntimeConfig } from '../utils'
 
@@ -97,12 +98,7 @@ function useProcessOgImageOptions(
     }
   }
 
-  for (const key in defaults) {
-    // @ts-expect-error untyped
-    if (validOptions[key] === undefined)
-      // @ts-expect-error untyped
-      validOptions[key] = defaults[key]
-  }
+  applyOgImageDefaults(validOptions, defaults)
 
   // Capture the head instance during component setup so that createOgImageMeta
   // can lazily resolve title/description from useSeoMeta / useHead after all

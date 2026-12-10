@@ -8,7 +8,7 @@ import { toValue } from 'vue'
 import { hasServerRuntime } from '#build/nuxt-og-image/client-config.mjs'
 import { componentHashes, defaultComponentName } from '#build/nuxt-og-image/component-hashes.mjs'
 import { createSitePathResolver } from '#site-config/app'
-import { buildOgImageUrl, generateMeta, separateProps, withoutVideo } from '../shared'
+import { applyOgImageDefaults, buildOgImageUrl, generateMeta, separateProps, withoutVideo } from '../shared'
 
 // Per-head-client map of active useHead entries, keyed by og key. Scoped to the
 // Nuxt app via its head instance (released automatically when the head GCs).
@@ -160,12 +160,7 @@ export function clientProcessOgImageOptions(
       continue
     const validOptions = resolved as OgImageOptions | OgImagePrebuilt
 
-    for (const key in defaults) {
-      // @ts-expect-error untyped
-      if (validOptions[key] === undefined)
-        // @ts-expect-error untyped
-        validOptions[key] = defaults[key]
-    }
+    applyOgImageDefaults(validOptions, defaults)
 
     if (route.query && (validOptions as OgImageOptionsInternal).component === 'PageScreenshot')
       (validOptions as OgImageOptionsInternal)._query = route.query
