@@ -6,6 +6,21 @@ preset: strict
 prConformance:
   authors:
     - harlan-zw
+classifierMode: observe
+
+systemProfile:
+  productType: library
+  description: Nuxt module (nuxt-og-image) generating Open Graph images from Vue components or browser screenshots using Satori, Takumi, or Chromium across Node and edge runtimes, with Nuxt DevTools Playground.
+  highCostFailureModes:
+    - Weakening OG image URL signature verification or accepting invalid signing secrets on /_og/ endpoints
+    - Introducing unguarded Node-only imports or bundle bloat in src/runtime/** that breaks Cloudflare Workers, Vercel Edge, or Netlify Edge
+    - Breaking Satori, Takumi, or browser prerender image output, font loading, or CSS, Tailwind, and UnoCSS resolution
+    - Regressing Nuxt 4.6+ or Nuxt 5 compatibility, SSR startup latency, or DevTools Playground layout and HMR
+  invariants:
+    - Runtime code in src/runtime/** stays edge-safe with explicit runtime guards or separate entrypoints for Node-only APIs
+    - URL signing derives keys from the current worker or server configuration and never reuses a prior key for an invalid secret root
+    - OG image generation degrades safely without breaking page SSR when a signing secret or renderer is unavailable
+    - Built-in templates and DevTools Playground keep clean layout, accessibility, and responsive rendering
 
 review:
   roles:
