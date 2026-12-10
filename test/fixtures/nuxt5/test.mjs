@@ -123,6 +123,20 @@ async function main() {
     })
     assert.equal(resolverResponse.status, 302)
     assert.equal(resolverResponse.headers.get('location'), imageUrl)
+    // The redirect target changes when the page changes, so caches must revalidate it.
+    assert.doesNotMatch(resolverResponse.headers.get('cache-control') ?? '', /immutable/)
+    assert.match(resolverResponse.headers.get('cache-control') ?? '', /s-maxage=\d+/)
+
+    // Nitro 3 route rule headers apply after the handler, so they must not replace the error policy.
+    for (const [path, status] of [
+      ['/_og/d/o_abc123.png', 400],
+      ['/_og/d/c_DoesNotExist.png', 500],
+      ['/_og/r/_internal', 400],
+    ]) {
+      const errorResponse = await fetch(`${origin}${path}`, { redirect: 'manual' })
+      assert.equal(errorResponse.status, status, `${path} status`)
+      assert.equal(errorResponse.headers.get('cache-control'), 'no-store', `${path} must not be cacheable`)
+    }
 
     const imageResponse = await fetch(`${origin}${parsedImageUrl.pathname}${parsedImageUrl.search}`, {
       headers: {
@@ -131,6 +145,7 @@ async function main() {
     })
     assert.equal(imageResponse.status, 200)
     assert.equal(imageResponse.headers.get('content-type'), 'image/png')
+    assert.equal(imageResponse.headers.get('cache-control'), 'public, max-age=259200, s-maxage=259200, immutable')
     const imageBuffer = Buffer.from(await imageResponse.arrayBuffer())
     assert.ok(imageBuffer.byteLength > 1_000, 'Rendered OG image is unexpectedly small')
     await assertImageSnapshot(imageBuffer)

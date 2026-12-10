@@ -1,10 +1,11 @@
 import type { FetchError } from 'ofetch'
 import type { H3Event } from '#nuxtseo/h3'
 import { parseURL, withQuery } from 'ufo'
-import { createError, defineEventHandler, getRequestHost, sendRedirect } from '#nuxtseo/h3'
+import { createError, defineEventHandler, getRequestHost, getResponseHeader, sendRedirect, setHeader } from '#nuxtseo/h3'
 import { fetchWithEvent } from '#nuxtseo/nitro'
 import { getSiteConfig } from '#site-config/server/composables/getSiteConfig'
 import { isInternalRoute } from '../../shared'
+import { resolverCacheControl, withUncacheableErrors } from '../util/cacheControl'
 import { getEventQuery } from '../util/query'
 import { parseSameOriginPath } from '../util/ssrf'
 import { useOgImageRuntimeConfig } from '../utils'
@@ -52,7 +53,9 @@ function resolveTargetPath(event: H3Event): string {
   return stripped.replace(RE_IMAGE_EXT, '') || '/'
 }
 
-export default defineEventHandler(async (event) => {
+export default defineEventHandler(event => withUncacheableErrors(event, () => resolveOgImageRedirect(event)))
+
+async function resolveOgImageRedirect(event: H3Event) {
   const runtimeConfig = useOgImageRuntimeConfig(event)
   const security = runtimeConfig.security
 
@@ -168,5 +171,9 @@ export default defineEventHandler(async (event) => {
     })
   }
 
+  const cacheControl = resolverCacheControl(runtimeConfig.defaults.cacheMaxAgeSeconds)
+  // Keep a `/_og/r/**` route rule header that the user set.
+  if (cacheControl && !getResponseHeader(event, 'cache-control'))
+    setHeader(event, 'Cache-Control', cacheControl)
   return sendRedirect(event, resolved, 302)
-})
+}

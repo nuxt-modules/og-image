@@ -12,11 +12,16 @@ import { html } from '../og-image/templates/html'
 import { useOgImageRuntimeConfig } from '../utils'
 import { parseByteRange } from './byteRange'
 import { useOgImageBufferCache } from './cache'
+import { withUncacheableErrors } from './cacheControl'
 import { warnPublishUnavailable } from './publishWarnings'
 import { parsePurgeRequest } from './purge'
 import { getEventQuery } from './query'
 
-export async function imageEventHandler(e: H3Event) {
+export function imageEventHandler(e: H3Event) {
+  return withUncacheableErrors(e, () => handleImageRequest(e))
+}
+
+async function handleImageRequest(e: H3Event) {
   const reqStart = performance.now()
   const ctx = await resolveContext(e).catch((err: any) => {
     logger.error(`resolveContext error for ${e.path}:`, err?.message || err)
@@ -380,6 +385,8 @@ function sendVideoRange(e: H3Event, video: BufferSource | Buffer | Uint8Array) {
       return video
     case 'Unsatisfiable':
       setResponseStatus(e, 416)
+      // The cached video sets a long-lived policy. A range error must not keep it.
+      setHeader(e, 'Cache-Control', 'no-store')
       setHeader(e, 'Content-Range', `bytes */${bytes.byteLength}`)
       return ''
     case 'Partial':

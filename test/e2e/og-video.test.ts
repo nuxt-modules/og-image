@@ -134,6 +134,10 @@ describe.runIf(runVideoTests)('og:video', () => {
     expect(full.status).toBe(200)
     const size = Number((await fetch(video, { headers: { range: 'bytes=0-0' } })).headers.get('content-range')!.split('/')[1])
     expect((await full.arrayBuffer()).byteLength).toBe(size)
+    // An unsatisfiable range is an error, so a CDN must not keep it.
+    const outOfRange = await fetch(video, { headers: { range: `bytes=${size}-` } })
+    expect(outOfRange.status).toBe(416)
+    expect(outOfRange.headers.get('cache-control')).toBe('no-store')
   }, 60_000)
 
   it('rejects an mp4 request for an image without video', async () => {
