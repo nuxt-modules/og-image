@@ -77,6 +77,7 @@
     "test:run": "pnpm prepare:fixtures && vitest run && pnpm test:nuxt5",
     "test:ci": "pnpm prepare:fixtures && vitest run --project '!e2e' && pnpm test:nuxt5",
     "test:nuxt5": "pnpm build && pnpm --dir test/fixtures/nuxt5 install --frozen-lockfile && pnpm --dir test/fixtures/nuxt5 test",
+    "test:attw": "attw --pack",
     "test:chrome": "HAS_CHROME=true vitest",
     "test:packed-install": "node scripts/smoke-packed-install.mjs",
     "test:peers": "node scripts/test-peer-compatibility.ts",
@@ -182,6 +183,7 @@
   },
   "devDependencies": {
     "@antfu/eslint-config": "catalog:",
+    "@arethetypeswrong/cli": "catalog:",
     "@fontsource/noto-sans-sc": "catalog:",
     "@iconify-json/carbon": "catalog:",
     "@iconify-json/logos": "catalog:",
