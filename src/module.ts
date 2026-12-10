@@ -65,6 +65,7 @@ import { canPromptInteractively, ensureProviderDependencies, getInstalledProvide
 
 export type {
   OgImageComponent,
+  OgImageExtension,
   OgImageOptions,
   OgImageRuntimeConfig,
   RuntimeCompatibilitySchema,

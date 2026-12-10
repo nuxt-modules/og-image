@@ -100,7 +100,7 @@ function useProcessOgImageOptions(
 
   // Untyped code can still pass `svg` or `html`. A social platform cannot render either.
   const droppedExtension = dropUnsupportedExtension(validOptions)
-  if (droppedExtension && import.meta.dev)
+  if (droppedExtension && (import.meta.dev || import.meta.prerender))
     console.warn(unsupportedExtensionWarning(droppedExtension))
   applyOgImageDefaults(validOptions, defaults)
 

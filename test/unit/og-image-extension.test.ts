@@ -41,3 +41,12 @@ describe('dropUnsupportedExtension', () => {
     expect(options).toEqual({ extension: 'jpg' })
   })
 })
+
+describe('dropUnsupportedExtension with a prebuilt image', () => {
+  it('keeps the extension of a prebuilt url', () => {
+    const options = { url: 'https://example.com/card', extension: 'svg' }
+
+    expect(dropUnsupportedExtension(options)).toBeUndefined()
+    expect(options.extension).toBe('svg')
+  })
+})

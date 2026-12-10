@@ -21,9 +21,10 @@ export function resolveOgImageExtension(...candidates: unknown[]): OgImageExtens
 /**
  * Remove an `extension` that is not an image format, so the module default applies.
  * Returns the removed value, so the caller can warn.
+ * A prebuilt `url` image keeps its extension. There it only sets `og:image:type`.
  */
-export function dropUnsupportedExtension(options: { extension?: unknown }): string | undefined {
-  if (options.extension === undefined || isOgImageExtension(options.extension))
+export function dropUnsupportedExtension(options: { extension?: unknown, url?: unknown }): string | undefined {
+  if (options.url || options.extension === undefined || isOgImageExtension(options.extension))
     return undefined
   const dropped = String(options.extension)
   delete options.extension
