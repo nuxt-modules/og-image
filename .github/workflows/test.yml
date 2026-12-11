@@ -1,16 +1,10 @@
 name: CI
 
 on:
-  pull_request:
-    paths-ignore:
-      - '**/*.md'
-      - 'docs/**'
+  # No paths-ignore: reusable-ci.yml and the local `changes` job skip jobs when only
+  # docs change, so their checks still report.
   push:
-    branches:
-      - main
-    paths-ignore:
-      - '**/*.md'
-      - 'docs/**'
+  pull_request:
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.event.number || github.sha }}
@@ -21,12 +15,96 @@ permissions:
 
 jobs:
   ci:
+    # Pushes cover branches in this repository. Run pull_request only for forks, so a
+    # same-repository pull request does not run CI twice.
+    if: github.event_name == 'push' || github.event.pull_request.head.repo.full_name != github.repository
     uses: harlan-zw/nuxt-seo/.github/workflows/reusable-ci.yml@main
     with:
       test-command: pnpm test:ci
       vitest-e2e-shards: true
+      # A change to these paths alone skips lint, typecheck, build and test at the job level.
+      paths-ignore: |
+        **/*.md
+        docs/**
+
+  # Decides whether the jobs below run. reusable-ci.yml has its own `changes` job,
+  # but it exposes no output. A job skipped by `if:` still reports its check as
+  # passed, so a docs-only pull request can merge when checks are required.
+  changes:
+    if: github.event_name == 'push' || github.event.pull_request.head.repo.full_name != github.repository
+    runs-on: ubuntu-latest
+    outputs:
+      code: ${{ steps.diff.outputs.code }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # All commits and trees, for the merge base. The diff reads names only,
+          # so it needs no blobs.
+          fetch-depth: 0
+          filter: blob:none
+          persist-credentials: false
+      - id: diff
+        env:
+          # Globs, one per line. A change to these paths alone skips the other jobs.
+          PATHS_IGNORE: |
+            **/*.md
+            docs/**
+          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+          PR_BASE: ${{ github.event.pull_request.base.sha }}
+          PR_HEAD: ${{ github.event.pull_request.head.sha }}
+        run: |
+          base=
+          head=$GITHUB_SHA
+          if [ -n "$PR_BASE" ]; then
+            # Pull request: the files the pull request changes.
+            base=$PR_BASE
+            head=$PR_HEAD
+          elif [ "$GITHUB_EVENT_NAME" = push ] && [ "$GITHUB_REF_TYPE" = branch ]; then
+            if [ "$GITHUB_REF_NAME" = "$DEFAULT_BRANCH" ]; then
+              # Default branch: every job runs, docs-only pushes too. A skipped run on a
+              # docs commit would report main green while the code commit before it failed.
+              echo "Push to $DEFAULT_BRANCH. Every job runs."
+              echo "code=true" >> "$GITHUB_OUTPUT"
+              exit 0
+            else
+              # Other branch: everything it changes against the default branch.
+              # A diff of this push alone would let a docs commit turn a red branch green.
+              base=origin/$DEFAULT_BRANCH
+            fi
+          fi
+
+          # A tag, a manual run, a new default branch: no base, so every job runs.
+          if [ -z "$base" ] || [ -z "${base//0/}" ]; then
+            echo "No diff base for this $GITHUB_EVENT_NAME event. Every job runs."
+            echo "code=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
+          pathspec=(.)
+          while read -r pattern; do
+            [ -n "$pattern" ] && pathspec+=(":(exclude,glob)$pattern")
+          done <<< "$PATHS_IGNORE"
+
+          if ! changed=$(git diff --no-renames --name-only "$base...$head" -- "${pathspec[@]}"); then
+            echo "::warning::Cannot diff $base...$head. Every job runs."
+            echo "code=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
+          if [ -z "$changed" ]; then
+            echo "code=false" >> "$GITHUB_OUTPUT"
+            echo "Only ignored paths changed in $base...$head. The other jobs skip."
+          else
+            echo "code=true" >> "$GITHUB_OUTPUT"
+            echo "$(wc -l <<< "$changed") paths changed in $base...$head outside PATHS_IGNORE, for example:"
+            sed -n '1,20p' <<< "$changed"
+          fi
 
   packed-install-smoke:
+    needs: changes
+    # Skip when `changes` skips: a same-repository pull_request run. If `changes`
+    # fails, the job runs, because `!cancelled()` replaces the implicit `success()`.
+    if: ${{ !cancelled() && needs.changes.result != 'skipped' && needs.changes.outputs.code != 'false' }}
     name: Packed install smoke
     runs-on: ubuntu-latest
 
@@ -46,6 +124,10 @@ jobs:
       - run: pnpm run test:packed-install
 
   takumi-e2e:
+    needs: changes
+    # Skip when `changes` skips: a same-repository pull_request run. If `changes`
+    # fails, the job runs, because `!cancelled()` replaces the implicit `success()`.
+    if: ${{ !cancelled() && needs.changes.result != 'skipped' && needs.changes.outputs.code != 'false' }}
     name: Takumi e2e
     runs-on: ubuntu-latest
 
@@ -67,6 +149,10 @@ jobs:
       - run: pnpm run test:takumi:e2e
 
   og-video:
+    needs: changes
+    # Skip when `changes` skips: a same-repository pull_request run. If `changes`
+    # fails, the job runs, because `!cancelled()` replaces the implicit `success()`.
+    if: ${{ !cancelled() && needs.changes.result != 'skipped' && needs.changes.outputs.code != 'false' }}
     name: og:video (ffmpeg)
     runs-on: ubuntu-latest
 
@@ -93,6 +179,10 @@ jobs:
           HAS_FFMPEG: true
 
   browser-prerender:
+    needs: changes
+    # Skip when `changes` skips: a same-repository pull_request run. If `changes`
+    # fails, the job runs, because `!cancelled()` replaces the implicit `success()`.
+    if: ${{ !cancelled() && needs.changes.result != 'skipped' && needs.changes.outputs.code != 'false' }}
     name: Browser prerender (screenshot pages)
     runs-on: ubuntu-latest
 
@@ -118,6 +208,10 @@ jobs:
           HAS_CHROME: true
 
   peer-compatibility:
+    needs: changes
+    # Skip when `changes` skips: a same-repository pull_request run. If `changes`
+    # fails, the job runs, because `!cancelled()` replaces the implicit `success()`.
+    if: ${{ !cancelled() && needs.changes.result != 'skipped' && needs.changes.outputs.code != 'false' }}
     name: Font peer compatibility
     runs-on: ubuntu-latest
     steps:
