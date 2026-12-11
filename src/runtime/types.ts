@@ -6,6 +6,9 @@ import type { MaybeRefOrGetter, Ref } from 'vue'
 import type { H3Error, H3Event } from '#nuxtseo/h3'
 import type { SameOriginPath } from './server/util/ssrf'
 import type { Timings } from './server/util/timings'
+import type { OgImageExtension } from './shared/extension'
+
+export type { OgImageExtension }
 
 export interface OgImageRenderEventContext {
   e: H3Event
@@ -168,7 +171,12 @@ export interface OgImageOptions {
    * Props to pass to the component.
    */
   props?: Record<string, any>
-  extension?: 'png' | 'jpeg' | 'jpg' | 'webp' | 'svg' | 'html'
+  /**
+   * The file format of the og:image.
+   *
+   * @default 'png'
+   */
+  extension?: OgImageExtension
   /**
    * Also render the template's CSS animations to an MP4 and emit `og:video` tags next to `og:image`.
    *
@@ -289,7 +297,7 @@ export interface CompatibilityFlagEnvOverrides {
   prerender?: CompatibilityFlags
 }
 
-export type RendererOptions = Omit<OgImageOptions, 'extension'> & { extension: Omit<OgImageOptions['extension'], 'html'> }
+export type RendererOptions = Omit<OgImageOptions, 'extension'> & { extension: OgImageExtension | 'json' }
 
 export interface OgImageVideoOptions {
   /** @default 3000 */
