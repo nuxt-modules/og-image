@@ -3,8 +3,10 @@ name: CI
 on:
   # No paths-ignore: reusable-ci.yml and the local `changes` job skip jobs when only
   # docs change, so their checks still report.
-  push:
   pull_request:
+  push:
+    branches:
+      - main
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.event.number || github.sha }}
@@ -15,9 +17,6 @@ permissions:
 
 jobs:
   ci:
-    # Pushes cover branches in this repository. Run pull_request only for forks, so a
-    # same-repository pull request does not run CI twice.
-    if: github.event_name == 'push' || github.event.pull_request.head.repo.full_name != github.repository
     uses: harlan-zw/nuxt-seo/.github/workflows/reusable-ci.yml@main
     with:
       test-command: pnpm test:ci
@@ -31,7 +30,6 @@ jobs:
   # but it exposes no output. A job skipped by `if:` still reports its check as
   # passed, so a docs-only pull request can merge when checks are required.
   changes:
-    if: github.event_name == 'push' || github.event.pull_request.head.repo.full_name != github.repository
     runs-on: ubuntu-latest
     outputs:
       code: ${{ steps.diff.outputs.code }}
@@ -102,9 +100,8 @@ jobs:
 
   packed-install-smoke:
     needs: changes
-    # Skip when `changes` skips: a same-repository pull_request run. If `changes`
-    # fails, the job runs, because `!cancelled()` replaces the implicit `success()`.
-    if: ${{ !cancelled() && needs.changes.result != 'skipped' && needs.changes.outputs.code != 'false' }}
+    # `!cancelled()` replaces the implicit `success()`: if `changes` fails, the job runs.
+    if: ${{ !cancelled() && needs.changes.outputs.code != 'false' }}
     name: Packed install smoke
     runs-on: ubuntu-latest
 
@@ -125,9 +122,8 @@ jobs:
 
   takumi-e2e:
     needs: changes
-    # Skip when `changes` skips: a same-repository pull_request run. If `changes`
-    # fails, the job runs, because `!cancelled()` replaces the implicit `success()`.
-    if: ${{ !cancelled() && needs.changes.result != 'skipped' && needs.changes.outputs.code != 'false' }}
+    # `!cancelled()` replaces the implicit `success()`: if `changes` fails, the job runs.
+    if: ${{ !cancelled() && needs.changes.outputs.code != 'false' }}
     name: Takumi e2e
     runs-on: ubuntu-latest
 
@@ -150,9 +146,8 @@ jobs:
 
   og-video:
     needs: changes
-    # Skip when `changes` skips: a same-repository pull_request run. If `changes`
-    # fails, the job runs, because `!cancelled()` replaces the implicit `success()`.
-    if: ${{ !cancelled() && needs.changes.result != 'skipped' && needs.changes.outputs.code != 'false' }}
+    # `!cancelled()` replaces the implicit `success()`: if `changes` fails, the job runs.
+    if: ${{ !cancelled() && needs.changes.outputs.code != 'false' }}
     name: og:video (ffmpeg)
     runs-on: ubuntu-latest
 
@@ -180,9 +175,8 @@ jobs:
 
   browser-prerender:
     needs: changes
-    # Skip when `changes` skips: a same-repository pull_request run. If `changes`
-    # fails, the job runs, because `!cancelled()` replaces the implicit `success()`.
-    if: ${{ !cancelled() && needs.changes.result != 'skipped' && needs.changes.outputs.code != 'false' }}
+    # `!cancelled()` replaces the implicit `success()`: if `changes` fails, the job runs.
+    if: ${{ !cancelled() && needs.changes.outputs.code != 'false' }}
     name: Browser prerender (screenshot pages)
     runs-on: ubuntu-latest
 
@@ -209,9 +203,8 @@ jobs:
 
   peer-compatibility:
     needs: changes
-    # Skip when `changes` skips: a same-repository pull_request run. If `changes`
-    # fails, the job runs, because `!cancelled()` replaces the implicit `success()`.
-    if: ${{ !cancelled() && needs.changes.result != 'skipped' && needs.changes.outputs.code != 'false' }}
+    # `!cancelled()` replaces the implicit `success()`: if `changes` fails, the job runs.
+    if: ${{ !cancelled() && needs.changes.outputs.code != 'false' }}
     name: Font peer compatibility
     runs-on: ubuntu-latest
     steps:
