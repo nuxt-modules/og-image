@@ -135,7 +135,7 @@ async function createTakumiScene(event: OgImageRenderEventContext, { evenDimensi
   const { options, timings } = event
   const renderTimeout = event.runtimeConfig.security?.renderTimeout ?? 15_000
   // Start the deadline before setup, so it ends with the request's render timeout and stops ffmpeg with it.
-  const signal = AbortSignal.timeout(renderTimeout)
+  const signal = event.signal ?? AbortSignal.timeout(renderTimeout)
 
   const { fontFamilyOverride, defaultFont } = getDefaultFontFamily(options)
   const nodes = await createTakumiNodes(event)

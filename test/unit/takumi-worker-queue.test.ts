@@ -25,6 +25,13 @@ function node(label: string) {
 }
 
 describe('takumi node-dev worker binding', () => {
+  it('rejects a render when its prepare signal has expired', async () => {
+    const renderer = new TakumiBinding.Renderer()
+    const reason = new Error('request timed out')
+    const prepared = await renderer.prepare(node('expired') as any, { ...prepareOptions, signal: AbortSignal.abort(reason) })
+    await expect(renderer.render(prepared, renderOptions)).rejects.toBe(reason)
+  })
+
   it('drains concurrent renders', async () => {
     const renderer = new TakumiBinding.Renderer()
     const results = await Promise.all([
