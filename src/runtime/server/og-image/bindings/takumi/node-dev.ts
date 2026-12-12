@@ -169,13 +169,13 @@ class RendererWorkerProxy {
   }
 
   async render({ nodes, options }: PreparedSource, { format }: { format: RenderMessage['format'] }): Promise<Buffer> {
-    const { fonts, images, signal: _signal, ...layout } = options
+    const { fonts, images, signal, ...layout } = options
     let jobId: number | undefined
     const result = await workerQueue.enqueue(({ id }) => {
       jobId = id
       activeJobs.set(id, options)
       return { id, nodes, layout, fonts: fonts.map(({ data, ...font }) => font), images: images.sources, format }
-    }).finally(() => {
+    }, signal).finally(() => {
       if (jobId !== undefined) {
         activeJobs.delete(jobId)
       }

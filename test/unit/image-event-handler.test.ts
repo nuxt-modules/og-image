@@ -132,6 +132,31 @@ afterEach(async () => {
 })
 
 describe('imageEventHandler response timing', () => {
+  it('cancels renderer work when the HTTP render deadline expires', async () => {
+    vi.useFakeTimers()
+    let signal: AbortSignal | undefined
+    const update = vi.fn()
+    useOgImageRuntimeConfig.mockReturnValue({ security: { renderTimeout: 10 } })
+    useOgImageBufferCache.mockResolvedValue({ update })
+    resolveContext.mockResolvedValue({
+      timings: createTimings(),
+      extension: 'png',
+      options: {},
+      renderer: {
+        supportedFormats: ['png'],
+        createImage: (ctx: { signal?: AbortSignal }) => {
+          signal = ctx.signal
+          return new Promise(() => {})
+        },
+      },
+    })
+    const response = imageEventHandler(nodeEvent())
+    await vi.advanceTimersByTimeAsync(10)
+    expect(await response).toMatchObject({ statusCode: 408 })
+    expect(signal?.aborted).toBe(true)
+    expect(update).not.toHaveBeenCalled()
+  })
+
   it('redirects when the published manifest takes more than 500 ms to read', async () => {
     vi.useFakeTimers()
     const { storage, input, event } = setupPublishing()
