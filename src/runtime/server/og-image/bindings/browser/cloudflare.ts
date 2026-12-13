@@ -77,7 +77,12 @@ export async function createBrowser(event?: H3Event): Promise<Browser> {
     return browser!
   })(), launchTimeout, 'cloudflare browser launch')
 
-  browser = await browserPromise
-  browserPromise = null
+  try {
+    browser = await browserPromise
+  }
+  finally {
+    // a failed or timed-out launch must not stay cached, or every later request re-throws it
+    browserPromise = null
+  }
   return browser
 }
