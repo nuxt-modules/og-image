@@ -3,6 +3,7 @@ import type { JpegOptions } from 'sharp'
 import type { OgImageRenderEventContext, Renderer, RuntimeFontConfig } from '../../../types'
 import { defu } from 'defu'
 import { tw4FontVars } from '#og-image-virtual/tw4-theme.mjs'
+import PresetAsyncLocalStorage from '#og-image/bindings/async-context'
 import compatibility from '#og-image/compatibility'
 import { withTimeout } from '../../util/withTimeout'
 import { useOgImageRuntimeConfig } from '../../utils'
@@ -21,7 +22,8 @@ const RE_ALPHA_CHAR = /[a-z]/i
 // Satori reports warnings through the console. Only debug requests consume them.
 const captures = new Set<string[]>()
 let warningContext: import('node:async_hooks').AsyncLocalStorage<string[]> | undefined
-let restoreWarn: (() => void) | undefined
+const originalLoggers = new WeakMap<typeof console.warn, typeof console.warn>()
+let activeLogger: typeof console.warn | undefined
 
 function captureWarning(args: unknown[]) {
   const warnings = warningContext?.getStore()
@@ -34,26 +36,23 @@ function captureWarning(args: unknown[]) {
 
 async function withWarningCapture<T>(warnings: string[], fn: () => Promise<T>): Promise<T> {
   // Even a single debug render can overlap unrelated console calls.
-  const AsyncLocalStorage = globalThis.process?.getBuiltinModule?.('node:async_hooks')?.AsyncLocalStorage
+  const AsyncLocalStorage = PresetAsyncLocalStorage ?? globalThis.process?.getBuiltinModule?.('node:async_hooks')?.AsyncLocalStorage
   if (!AsyncLocalStorage)
     return fn()
   warningContext ??= new AsyncLocalStorage<string[]>()
-  if (!captures.size) {
+  if (!originalLoggers.has(console.warn)) {
     const original = console.warn
-    // A logger installed mid-render may keep forwarding to this wrapper after cleanup.
-    let active = true
     function warn(...args: unknown[]) {
+      // A replacement logger may forward to an older hook. Only the outer hook captures.
+      const owner = originalLoggers.has(console.warn) ? console.warn : activeLogger
       original.apply(console, args)
-      if (active)
+      if (owner === warn)
         captureWarning(args)
     }
+    originalLoggers.set(warn, original)
     console.warn = warn
-    restoreWarn = () => {
-      active = false
-      if (console.warn === warn)
-        console.warn = original
-    }
   }
+  activeLogger = console.warn
   captures.add(warnings)
   try {
     return await warningContext.run(warnings, fn)
@@ -61,8 +60,11 @@ async function withWarningCapture<T>(warnings: string[], fn: () => Promise<T>): 
   finally {
     captures.delete(warnings)
     if (!captures.size) {
-      restoreWarn?.()
-      restoreWarn = undefined
+      // A logger can restore an earlier hook before the last render finishes.
+      const original = originalLoggers.get(console.warn)
+      if (original)
+        console.warn = original
+      activeLogger = undefined
     }
   }
 }

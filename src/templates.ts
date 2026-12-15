@@ -200,6 +200,11 @@ declare module '#og-image-virtual/tw4-theme.mjs' {
   export function createBrowser(event?: H3Event): Promise<any>
 }
 
+declare module '#og-image/bindings/async-context' {
+  const AsyncLocalStorage: typeof import('node:async_hooks').AsyncLocalStorage | undefined
+  export default AsyncLocalStorage
+}
+
 declare module '#og-image/bindings/satori' {
   import satori from 'satori'
   const _default: { initWasmPromise: Promise<void>, satori: typeof satori }

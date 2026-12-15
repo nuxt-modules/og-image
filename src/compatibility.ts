@@ -217,6 +217,10 @@ export async function applyNitroPresetCompatibility(nitroConfig: NitroConfig, op
     nitroConfig.alias || {},
   )
   if (resolvedCompatibility.satori) {
+    // Vercel Edge supports async_hooks but does not expose process.getBuiltinModule.
+    nitroConfig.virtual!['#og-image/bindings/async-context'] = target.replace(RE_LEGACY_SUFFIX, '') === 'vercel-edge'
+      ? 'export { AsyncLocalStorage as default } from "node:async_hooks"'
+      : 'export default globalThis.AsyncLocalStorage'
     // Resolve optional Satori assets only when its binding is enabled.
     const satoriPkgDir = await resolve.resolvePath('satori/package.json').then(p => p.replace('/package.json', ''))
     nitroConfig.alias['#og-image/layout-wasm'] = `${satoriPkgDir}/layout.wasm?module`

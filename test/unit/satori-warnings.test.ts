@@ -1,4 +1,5 @@
 import type { OgImageRenderEventContext } from '../../src/runtime/types'
+import { AsyncLocalStorage } from 'node:async_hooks'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import renderer from '../../src/runtime/server/og-image/satori/renderer'
 import { createTimings } from '../../src/runtime/server/util/timings'
@@ -6,6 +7,9 @@ import { createTimings } from '../../src/runtime/server/util/timings'
 const { render } = vi.hoisted(() => ({ render: vi.fn() }))
 vi.mock('#og-image-virtual/tw4-theme.mjs', () => ({ tw4FontVars: {} }))
 vi.mock('#og-image/compatibility', () => ({ default: {} }))
+vi.mock('#og-image/bindings/async-context', () => ({
+  get default() { return Reflect.get(globalThis, 'AsyncLocalStorage') },
+}))
 vi.mock('../../src/runtime/server/utils', () => ({ useOgImageRuntimeConfig: () => ({}) }))
 vi.mock('../../src/runtime/server/og-image/satori/instances', () => ({
   getSatori: async () => render,
@@ -36,6 +40,7 @@ function event() {
 describe('satori warning capture', () => {
   afterEach(() => {
     vi.restoreAllMocks()
+    vi.unstubAllGlobals()
     render.mockReset()
   })
 
@@ -66,6 +71,18 @@ describe('satori warning capture', () => {
     expect(warn).toHaveBeenCalledWith('WARN another request')
   })
 
+  it('captures debug warnings with a global async context on edge runtimes', async () => {
+    vi.spyOn(process, 'getBuiltinModule').mockReturnValue(undefined)
+    vi.stubGlobal('AsyncLocalStorage', AsyncLocalStorage)
+    vi.spyOn(console, 'warn').mockImplementation(() => {})
+    render.mockImplementationOnce(async () => {
+      await Promise.resolve()
+      console.warn('WARN edge')
+      return '<svg/>'
+    })
+    expect((await renderer.debug(event())).warnings).toEqual(['edge'])
+  })
+
   it('keeps overlapping debug warnings separate and restores the console', async () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
     for (const name of ['first', 'second']) {
@@ -79,6 +96,38 @@ describe('satori warning capture', () => {
     expect(results.map(result => result.warnings)).toEqual([['first'], ['second']])
     expect(console.warn).toBe(warn)
     expect(warn).toHaveBeenCalledTimes(2)
+  })
+
+  it.each(['replace', 'forward', 'restore'])('captures warnings when overlapping requests change the logger (%s)', async (mode) => {
+    const original = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    const started = Promise.withResolvers<void>()
+    const resume = Promise.withResolvers<void>()
+    render.mockImplementationOnce(async () => {
+      started.resolve()
+      await resume.promise
+      console.warn('WARN first')
+      return '<svg/>'
+    })
+    const first = renderer.debug(event())
+    await started.promise
+    const previous = console.warn
+    const logger = vi.fn((...args: unknown[]) => {
+      if (mode === 'forward')
+        previous(...args)
+    })
+    console.warn = logger
+    render.mockImplementationOnce(async () => {
+      console.warn('WARN second')
+      return '<svg/>'
+    })
+    const second = await renderer.debug(event())
+    if (mode === 'restore')
+      console.warn = previous
+    resume.resolve()
+    expect((await first).warnings).toEqual(['first'])
+    expect(second.warnings).toEqual(['second'])
+    expect(console.warn).toBe(mode === 'restore' ? original : logger)
+    expect(logger).toHaveBeenCalledTimes(mode === 'restore' ? 1 : 2)
   })
 
   it('preserves a logger installed during capture across later debug requests', async () => {

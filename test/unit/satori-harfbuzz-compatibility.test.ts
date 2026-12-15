@@ -63,6 +63,26 @@ afterAll(async () => {
   await rm(root, { recursive: true, force: true })
 })
 
+it('isolates concurrent Satori debug contexts on Vercel Edge without process.getBuiltinModule', async () => {
+  state.preset = 'vercel-edge'
+  const { resolve } = await createSatoriInstall({ version: '0.65.0' })
+  const config = await apply(resolve)
+  const code = config.virtual?.['#og-image/bindings/async-context']
+  vi.spyOn(process, 'getBuiltinModule').mockReturnValue(undefined)
+  try {
+    const { default: AsyncLocalStorage } = await import(`data:text/javascript,${encodeURIComponent(String(code))}`)
+    const context = new AsyncLocalStorage()
+    const results = await Promise.all(['first', 'second'].map(name => context.run(name, async () => {
+      await Promise.resolve()
+      return context.getStore()
+    })))
+    expect(results).toEqual(['first', 'second'])
+  }
+  finally {
+    vi.restoreAllMocks()
+  }
+})
+
 describe('satori HarfBuzz compatibility', () => {
   it('configures Satori without HarfBuzz', async () => {
     state.preset = 'cloudflare'
