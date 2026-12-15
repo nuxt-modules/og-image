@@ -70,7 +70,7 @@
     "prepare:fixtures": "node scripts/prepare-fixtures.mjs",
     "dev:prepare": "pnpm run build:module && nuxt prepare playground && nuxt prepare client && pnpm run prepare:fixtures && pnpm run build:client",
     "release": "pnpm build && bumpp -x \"npx changelogen --output=CHANGELOG.md\"",
-    "typecheck": "pnpm run build:module && nuxt typecheck",
+    "typecheck": "pnpm run build:module && pnpm --dir tools/typecheck exec tsc --noEmit --runExternalCode",
     "test": "pnpm run prepare:fixtures && vitest",
     "test:unit:affected": "vitest run --project 'unit*' --reporter=dot --silent=passed-only --since-last-run --passWithNoTests",
     "test:unit:failed": "vitest run --project 'unit*' --reporter=agent --last-failed --passWithNoTests",
@@ -212,6 +212,7 @@
     "@takumi-rs/core": "catalog:",
     "@takumi-rs/helpers": "catalog:",
     "@takumi-rs/wasm": "catalog:",
+    "@typescript/typescript7": "catalog:",
     "@unocss/config": "catalog:",
     "@unocss/core": "catalog:",
     "@unocss/nuxt": "catalog:",
@@ -254,7 +255,6 @@
     "vite": "catalog:",
     "vitest": "catalog:",
     "vue": "catalog:",
-    "vue-tsc": "catalog:",
     "wrangler": "catalog:",
     "zod": "catalog:"
   }

@@ -1,6 +1,7 @@
 {
   "extends": "./.nuxt/tsconfig.json",
   "include": [
+    "../../../types/renderer-components.d.ts",
     ".nuxt/nuxt.d.ts",
     ".nuxt/module/nuxt-og-image-components.d.ts",
     "type-test-invalid.ts"

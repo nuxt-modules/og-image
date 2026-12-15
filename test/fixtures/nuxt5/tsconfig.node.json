@@ -1,0 +1,3 @@
+{
+  "extends": ["./.nuxt/tsconfig.node.json", "../../../tools/typecheck/tsconfig.vue.json"]
+}
