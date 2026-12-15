@@ -35,8 +35,15 @@ type ActiveState<TMessage, TResponse>
     | { _tag: 'waiting', job: Job<TMessage, TResponse> }
     | { _tag: 'running', job: Job<TMessage, TResponse>, timer: ReturnType<typeof setTimeout> }
 
+interface StoppingWorker {
+  _tag: 'stopping'
+  worker: WorkerHandle
+  error?: Error
+}
+
 type WorkerState
   = { _tag: 'stopped' }
+    | StoppingWorker
     | { _tag: 'starting', generation: number, timer: ReturnType<typeof setTimeout>, worker: WorkerHandle }
     | { _tag: 'ready', generation: number, worker: WorkerHandle }
 
@@ -69,16 +76,43 @@ export function createWorkerQueue<TMessage, TResponse>(options: QueueOptions) {
   let stopped = false
 
   function stopWorker() {
-    if (workerState._tag === 'stopped')
+    if (workerState._tag === 'stopped' || workerState._tag === 'stopping')
       return
     const state = workerState
-    workerState = { _tag: 'stopped' }
     if (state._tag === 'starting')
       clearTimeout(state.timer)
-    state.worker.removeAllListeners()
-    void state.worker.terminate().catch(() => {
-      // The worker may already be dead; queue state no longer depends on it.
-    })
+
+    // Native renders can keep running until the worker exits. Keep its slot occupied.
+    const stopping: StoppingWorker = { _tag: 'stopping', worker: state.worker }
+    workerState = stopping
+    const timer = setTimeout(() => {
+      failTermination(new Error(`${options.label} worker termination timed out after ${options.startupTimeout}ms`))
+    }, options.startupTimeout)
+    timer.unref()
+
+    function failTermination(error: Error) {
+      if (workerState !== stopping)
+        return
+      clearTimeout(timer)
+      stopping.error = error
+      for (const job of queue.splice(0))
+        job.reject(error)
+    }
+
+    function finishTermination() {
+      if (workerState !== stopping)
+        return
+      clearTimeout(timer)
+      state.worker.removeAllListeners()
+      workerState = { _tag: 'stopped' }
+      processQueue()
+    }
+
+    // A worker can still exit after termination fails or times out.
+    state.worker.on('exit', finishTermination)
+    void state.worker.terminate().then(finishTermination, error => failTermination(toError(error)))
+    // Node's terminate() references the worker again.
+    state.worker.unref()
   }
 
   function takeActive(): Job<TMessage, TResponse> | undefined {
@@ -96,7 +130,7 @@ export function createWorkerQueue<TMessage, TResponse>(options: QueueOptions) {
   }
 
   function failWorker(reason: unknown, failedWorker?: WorkerHandle) {
-    if (failedWorker && (workerState._tag === 'stopped' || workerState.worker !== failedWorker))
+    if (failedWorker && (workerState._tag === 'stopped' || workerState._tag === 'stopping' || workerState.worker !== failedWorker))
       return
     stopWorker()
     const job = takeActive()
@@ -180,7 +214,7 @@ export function createWorkerQueue<TMessage, TResponse>(options: QueueOptions) {
   }
 
   function processQueue() {
-    if (stopped || active._tag !== 'idle')
+    if (stopped || active._tag !== 'idle' || workerState._tag === 'stopping')
       return
     const job = queue.shift()
     if (!job)
@@ -197,6 +231,8 @@ export function createWorkerQueue<TMessage, TResponse>(options: QueueOptions) {
       return Promise.reject(new Error(`${options.label} worker queue is shut down`))
     if (signal?.aborted)
       return Promise.reject(toError(signal.reason))
+    if (workerState._tag === 'stopping' && workerState.error)
+      return Promise.reject(workerState.error)
     return new Promise((resolve, reject) => {
       const job: Job<TMessage, TResponse> = {
         id: ++requestId,
