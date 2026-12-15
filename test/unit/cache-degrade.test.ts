@@ -1,10 +1,10 @@
 import { describe, expect, it, vi } from 'vitest'
 
-// Controllable storage backing `useStorage()` so we can simulate a KV binding
-// that probes fine but fails on read (NuxtHub binding dropping mid-request).
+// Use an unavailable KV binding to exercise recovery from a failed cache read.
 const storage = {
+  getMount: vi.fn(() => ({ driver: { name: 'cloudflare-kv-binding' } })),
   hasItem: vi.fn(async () => true),
-  getItem: vi.fn(async () => {
+  getItem: vi.fn<() => Promise<unknown>>(async () => {
     throw new Error('KV unreachable')
   }),
   setItem: vi.fn(async () => {}),
@@ -34,7 +34,27 @@ function makeCtx(nitro: any = {}) {
 }
 
 describe('useOgImageBufferCache backend degradation', () => {
-  it('treats a getItem failure after a successful hasItem as degraded, not a normal miss', async () => {
+  it('disables caching when a driver reports outages as cache misses on reads', async () => {
+    storage.getMount.mockReturnValueOnce({ driver: { name: 'azure-storage-blob' } })
+    storage.getItem.mockResolvedValueOnce(null)
+    storage.hasItem.mockRejectedValueOnce(new Error('Storage unreachable'))
+    const warn = vi.spyOn(logger, 'warn').mockImplementation(() => {})
+    try {
+      const ctx = makeCtx()
+      const result = await useOgImageBufferCache(ctx, { baseCacheKey: 'og', cacheMaxAgeSeconds: 3600 })
+      if (!result)
+        throw new Error('Expected buffer cache')
+
+      expect(result.enabled).toBe(false)
+      expect(ctx.e._headers['Cache-Control']).toContain('no-store')
+    }
+    finally {
+      storage.getItem.mockReset()
+      warn.mockRestore()
+    }
+  })
+
+  it('disables caching for a request when the read fails', async () => {
     const warn = vi.spyOn(logger, 'warn').mockImplementation(() => {})
     const ctx = makeCtx()
 

@@ -1,11 +1,13 @@
 import type { OgImageRenderEventContext } from '../../types'
 import { fnv1a64Base36 } from 'fnv1a-64'
 import { withTrailingSlash } from 'ufo'
-import { prefixStorage } from 'unstorage'
+import { joinKeys, prefixStorage } from 'unstorage'
 import { handleCacheHeaders, setHeader, setHeaders } from '#nuxtseo/h3'
 import { useStorage } from '#nuxtseo/nitro'
 import { logger } from '../../logger'
 import { toStorageKey } from './storageKey'
+
+const directReadDrivers = new Set(['memory', 'nuxt-og-image-lru-cache', 'redis', 'cloudflare-kv-binding'])
 
 /**
  * Emit a single warning per Nitro app when the cache backend is unreachable.
@@ -33,33 +35,30 @@ export async function useOgImageBufferCache(ctx: OgImageRenderEventContext, opti
   // Cloudflare KV binding is only bound at runtime in the Worker, not during prerender (#613).
   const intentionallyEnabled = options.baseCacheKey !== false && !import.meta.dev && !import.meta.prerender && maxAge > 0
   let enabled = intentionallyEnabled
-  const cache = options.baseCacheKey === false
-    ? undefined
-    : prefixStorage(useStorage(), withTrailingSlash(options.baseCacheKey))
+  const baseCacheKey = options.baseCacheKey
+  const storage = baseCacheKey === false ? undefined : useStorage()
+  const cache = storage && baseCacheKey !== false ? prefixStorage(storage, withTrailingSlash(baseCacheKey)) : undefined
   // `ctx.key` is an identity that hooks may also set. The stored key is always its digest.
   const key = toStorageKey('image', ctx.key)
 
   // cache will invalidate if the options change
   let cachedItem: BufferSource | false = false
   let cacheExpiresAt = 0
-  if (enabled && cache) {
-    const hasItem = await cache.hasItem(key).catch((e) => {
-      // Backend unreachable (e.g. NuxtHub KV binding missing during Node prerender).
-      // Degrade to no-cache for this request rather than failing the render.
+  if (enabled && cache && storage) {
+    const itemKey = joinKeys(`${baseCacheKey}`, key)
+    const mount = storage.getMount(itemKey)
+    // getMount adds a separator, so a mount at the exact item key may serve only its children.
+    const canReadDirectly = mount.base !== `${itemKey}:` && directReadDrivers.has(mount.driver.name || '')
+    const entry = await (async () => {
+      if (canReadDirectly || await cache.hasItem(key))
+        return cache.getItem(key)
+      return null
+    })().catch((e) => {
+      // An unreachable backend must leave the render usable and skip cache writes.
       enabled = false
       warnCacheBackendUnreachable(ctx, options.baseCacheKey, e)
-      return false
-    })
-    // `hasItem` succeeding doesn't guarantee `getItem` will: the backend can become
-    // unreachable between the two calls, or the stored record can be unreadable.
-    // Degrade the same way rather than reporting it as an ordinary cache miss.
-    const entry = hasItem
-      ? await cache.getItem(key).catch((e) => {
-        enabled = false
-        warnCacheBackendUnreachable(ctx, options.baseCacheKey, e)
-        return null
-      }) as any
-      : null
+      return null
+    }) as any
     if (entry) {
       const { value, expiresAt, headers } = entry
       if (options.purge) {
