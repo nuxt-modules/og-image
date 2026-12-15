@@ -88,16 +88,19 @@ it.each([
   }
 })
 
-it('starts without async context when Wrangler ignores inline flags', async () => {
+it.each([
+  'No such module "node:async_hooks".',
+  'Module not found: node:async_hooks',
+])('starts without async context when Wrangler ignores inline flags (%s)', async (message) => {
   state.preset = 'cloudflare-module'
   const { resolve } = await createSatoriInstall({ version: '0.65.0' })
   const config = await apply(resolve, { deployConfig: false, wrangler: { compatibility_flags: ['nodejs_als'] } })
   const code = config.virtual?.['#og-image/bindings/async-context']
-  const url = `data:text/javascript,${encodeURIComponent(String(code))}#without-als`
+  const url = `data:text/javascript,${encodeURIComponent(String(code))}#${encodeURIComponent(message)}`
   const hooks = registerHooks({
     resolve(id, context, next) {
       if (context.parentURL === url && id === 'node:async_hooks')
-        throw new Error('No such module "node:async_hooks".')
+        throw new Error(message)
       return next(id, context)
     },
   })
