@@ -8,7 +8,7 @@ const { render } = vi.hoisted(() => ({ render: vi.fn() }))
 vi.mock('#og-image-virtual/tw4-theme.mjs', () => ({ tw4FontVars: {} }))
 vi.mock('#og-image/compatibility', () => ({ default: {} }))
 vi.mock('#og-image/bindings/async-context', () => ({
-  get default() { return Reflect.get(globalThis, 'AsyncLocalStorage') },
+  default: () => Reflect.get(globalThis, 'AsyncLocalStorage'),
 }))
 vi.mock('../../src/runtime/server/utils', () => ({ useOgImageRuntimeConfig: () => ({}) }))
 vi.mock('../../src/runtime/server/og-image/satori/instances', () => ({

@@ -161,6 +161,26 @@ export function getPresetNitroPresetCompatibility(target: string) {
   return compatibility
 }
 
+function asyncContextBinding(preset: string) {
+  if (preset === 'vercel-edge')
+    return 'import { AsyncLocalStorage } from "node:async_hooks"; export default () => AsyncLocalStorage'
+  if (!preset.startsWith('cloudflare'))
+    return 'export default () => globalThis.AsyncLocalStorage'
+
+  // Only workerd knows the deployed flags. Keep the optional import out of the
+  // bundle so a Worker without nodejs_als can start and still render images.
+  return `
+    let pending
+    export default function getAsyncLocalStorage(id = 'node:async_hooks') {
+      return pending ??= import(id).then(m => m.AsyncLocalStorage, error => {
+        if (!error.message?.includes('No such module "' + id + '"'))
+          throw error
+        return globalThis.AsyncLocalStorage
+      })
+    }
+  `
+}
+
 export async function applyNitroPresetCompatibility(nitroConfig: NitroConfig, options: { compatibility?: CompatibilityFlags, resolve: Resolver, overrides?: RuntimeCompatibilitySchema, detectedRenderers: Set<RendererType> }): Promise<RuntimeCompatibilityPayload> {
   const target = resolveOgImagePreset(nitroConfig)
   const compatibility: RuntimeCompatibilitySchema = getPresetNitroPresetCompatibility(target)
@@ -217,17 +237,7 @@ export async function applyNitroPresetCompatibility(nitroConfig: NitroConfig, op
     nitroConfig.alias || {},
   )
   if (resolvedCompatibility.satori) {
-    const preset = target.replace(RE_LEGACY_SUFFIX, '')
-    const cloudflareAls = preset.startsWith('cloudflare') && nitroConfig.cloudflare?.wrangler?.compatibility_flags?.includes('nodejs_als')
-    if (cloudflareAls) {
-      // Nitro only externalizes async_hooks automatically with full Node compatibility.
-      const presets = [nitroConfig.unenv ?? []].flat()
-      if (!presets.some(p => p.external?.includes('node:async_hooks')))
-        nitroConfig.unenv = [...presets, { external: ['node:async_hooks'] }]
-    }
-    nitroConfig.virtual!['#og-image/bindings/async-context'] = preset === 'vercel-edge' || cloudflareAls
-      ? 'export { AsyncLocalStorage as default } from "node:async_hooks"'
-      : 'export default globalThis.AsyncLocalStorage'
+    nitroConfig.virtual!['#og-image/bindings/async-context'] = asyncContextBinding(target.replace(RE_LEGACY_SUFFIX, ''))
     // Resolve optional Satori assets only when its binding is enabled.
     const satoriPkgDir = await resolve.resolvePath('satori/package.json').then(p => p.replace('/package.json', ''))
     nitroConfig.alias['#og-image/layout-wasm'] = `${satoriPkgDir}/layout.wasm?module`

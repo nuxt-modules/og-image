@@ -3,7 +3,7 @@ import type { JpegOptions } from 'sharp'
 import type { OgImageRenderEventContext, Renderer, RuntimeFontConfig } from '../../../types'
 import { defu } from 'defu'
 import { tw4FontVars } from '#og-image-virtual/tw4-theme.mjs'
-import PresetAsyncLocalStorage from '#og-image/bindings/async-context'
+import getAsyncLocalStorage from '#og-image/bindings/async-context'
 import compatibility from '#og-image/compatibility'
 import { withTimeout } from '../../util/withTimeout'
 import { useOgImageRuntimeConfig } from '../../utils'
@@ -36,7 +36,7 @@ function captureWarning(args: unknown[]) {
 
 async function withWarningCapture<T>(warnings: string[], fn: () => Promise<T>): Promise<T> {
   // Even a single debug render can overlap unrelated console calls.
-  const AsyncLocalStorage = PresetAsyncLocalStorage ?? globalThis.process?.getBuiltinModule?.('node:async_hooks')?.AsyncLocalStorage
+  const AsyncLocalStorage = await getAsyncLocalStorage() ?? globalThis.process?.getBuiltinModule?.('node:async_hooks')?.AsyncLocalStorage
   if (!AsyncLocalStorage)
     return fn()
   warningContext ??= new AsyncLocalStorage<string[]>()

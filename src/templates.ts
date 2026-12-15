@@ -201,8 +201,8 @@ declare module '#og-image-virtual/tw4-theme.mjs' {
 }
 
 declare module '#og-image/bindings/async-context' {
-  const AsyncLocalStorage: typeof import('node:async_hooks').AsyncLocalStorage | undefined
-  export default AsyncLocalStorage
+  type Context = typeof import('node:async_hooks').AsyncLocalStorage | undefined
+  export default function getAsyncLocalStorage(): Context | Promise<Context>
 }
 
 declare module '#og-image/bindings/satori' {
