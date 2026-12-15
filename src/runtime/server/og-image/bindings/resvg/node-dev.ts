@@ -60,6 +60,13 @@ if (!(globalThis as any)[signalKey]) {
   process.on('exit', workerQueue.shutdown)
 }
 
+// Satori normally outlines glyphs. Embedded SVG images can still contain live text.
+const RE_FONT_DEPENDENT_ELEMENT = /<(?:[^<>\s/:]+:)?(?:text|image|feImage)\b/i
+
+export function shouldLoadSystemFonts(svg: string, explicit?: boolean): boolean {
+  return explicit ?? RE_FONT_DEPENDENT_ELEMENT.test(svg)
+}
+
 // Proxy class matching Resvg interface but delegating to worker
 class ResvgWorkerProxy {
   private svg: string
@@ -68,7 +75,9 @@ class ResvgWorkerProxy {
 
   constructor(svg: string, options?: ResvgRenderOptions) {
     this.svg = svg
-    this.options = options
+    this.options = shouldLoadSystemFonts(svg, options?.font?.loadSystemFonts)
+      ? options
+      : { ...options, font: { ...options?.font, loadSystemFonts: false } }
   }
 
   render() {
