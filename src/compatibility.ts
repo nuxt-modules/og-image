@@ -173,7 +173,7 @@ function asyncContextBinding(preset: string) {
     let pending
     export default function getAsyncLocalStorage(id = 'node:async_hooks') {
       return pending ??= import(id).then(m => m.AsyncLocalStorage, error => {
-        if (!error.message?.includes('No such module "' + id + '"'))
+        if (!error.message?.includes('No such module "' + id + '"') && error.message !== 'Module not found: ' + id)
           throw error
         return globalThis.AsyncLocalStorage
       })
