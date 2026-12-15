@@ -1,0 +1,3 @@
+{
+  "extends": ["../../test/fixtures/basic/tsconfig.typetest.json", "./tsconfig.vue.json"]
+}

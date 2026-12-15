@@ -70,7 +70,6 @@ catalog:
   pixelmatch: ^8.0.0
   pngjs: ^7.0.0
   satori: ^0.65.0
-  typescript: 6.0.3
+  typescript: 7.1.1-rc
   vue: ^3.5.47
   vue-router: ^5.7.1
-  vue-tsc: ^3.4.1

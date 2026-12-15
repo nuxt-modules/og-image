@@ -290,6 +290,9 @@ catalogs:
     '@vue/compiler-sfc':
       specifier: ^3.5.47
       version: 3.5.47
+    '@vue/content-mapper':
+      specifier: 4.0.0-alpha.12
+      version: 4.0.0-alpha.12
     '@vueuse/nuxt':
       specifier: ^15.1.0
       version: 15.1.0
@@ -464,15 +467,16 @@ catalogs:
     vitest:
       specifier: ^5.1.2
       version: 5.1.2
-    vue-tsc:
-      specifier: ^3.4.1
-      version: 3.4.1
     wrangler:
       specifier: ^4.173.1
       version: 4.173.1
     zod:
       specifier: ^4.6.7
       version: 4.6.7
+  native:
+    typescript:
+      specifier: 7.1.1-rc
+      version: 7.1.1-rc
 
 overrides:
   '@unhead/vue': ^3.5.5
@@ -796,9 +800,6 @@ importers:
       vue:
         specifier: ^3.5.47
         version: 3.5.47(typescript@6.0.3)
-      vue-tsc:
-        specifier: 'catalog:'
-        version: 3.4.1(typescript@6.0.3)
       wrangler:
         specifier: 'catalog:'
         version: 4.173.1(@types/node@26.5.1)(vitest@5.1.2(@types/node@26.5.1)(happy-dom@21.0.4)(vite@8.4.3))
@@ -820,6 +821,15 @@ importers:
       nuxt-og-image:
         specifier: workspace:*
         version: link:..
+
+  tools/typecheck:
+    devDependencies:
+      '@vue/content-mapper':
+        specifier: 'catalog:'
+        version: 4.0.0-alpha.12(typescript@7.1.1-rc)
+      typescript:
+        specifier: catalog:native
+        version: 7.1.1-rc
 
 packages:
 
@@ -5472,6 +5482,14 @@ packages:
 
   '@vue/compiler-ssr@3.5.47':
     resolution: {integrity: sha512-7Ck+2eIkftCCw/07GaGJhPoH5UB2GLmP4XQz5BjyVyuL0CEKw0WQvLVb0iTdhMsSdcvcWfKTC+/Tf/NJGOa27w==}
+
+  '@vue/content-mapper@4.0.0-alpha.12':
+    resolution: {integrity: sha512-vKBZgpNtH2RJGeB8RUzVeyFmJOPR7RWx/Xbb7SbBa/wGrQyeZSB8xoJGeIOnWLPXJYmUeakSkExu8+uUEzj4ow==}
+    peerDependencies:
+      typescript: '>=7.1.0-beta || >=7.1.1-0 || >=7.2.0-0'
+    peerDependenciesMeta:
+      typescript:
+        optional: true
 
   '@vue/devtools-agent@9.0.0-rc.6':
     resolution: {integrity: sha512-zYx4IQEde9R93EnVIviqM0Z0Xj5cZVSeADqGOjkP8TbVwsUuFlniRsDXFpE0kwwfI1iMKHoSlRz4L5Ufl87H5A==}
@@ -15892,6 +15910,7 @@ snapshots:
       vscode-uri: 3.1.0
     optionalDependencies:
       typescript: 6.0.3
+    optional: true
 
   '@volar/source-map@2.4.33': {}
 
@@ -15912,6 +15931,7 @@ snapshots:
       vscode-uri: 3.1.0
     optionalDependencies:
       typescript: 6.0.3
+    optional: true
 
   '@vue-macros/common@3.1.4(vue@3.5.47(typescript@6.0.3))':
     dependencies:
@@ -15994,6 +16014,17 @@ snapshots:
     dependencies:
       '@vue/compiler-dom': 3.5.47
       '@vue/shared': 3.5.47
+
+  '@vue/content-mapper@4.0.0-alpha.12(typescript@7.1.1-rc)':
+    dependencies:
+      '@vue/compiler-dom': 3.5.47
+      '@vue/shared': 3.5.47
+      alien-signals: 3.2.1
+      muggle-string: 1.0.6
+      path-browserify: 1.0.1
+      picomatch: 4.0.7
+    optionalDependencies:
+      typescript: 7.1.1-rc
 
   '@vue/devtools-agent@9.0.0-rc.6(crossws@0.4.12(srvx@1.0.5))(srvx@1.0.5)':
     dependencies:
@@ -22875,6 +22906,7 @@ snapshots:
       '@volar/typescript': 2.4.33(typescript@6.0.3)
       '@vue/language-core': 3.4.1
       typescript: 6.0.3
+    optional: true
 
   vue@3.5.47(typescript@6.0.3):
     dependencies:

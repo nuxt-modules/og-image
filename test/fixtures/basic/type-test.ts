@@ -1,5 +1,5 @@
 /**
- * E2E type-test file — verified by vue-tsc via the unit test.
+ * The unit test checks these calls with TypeScript and the Vue content mapper.
  * Each line exercises a real defineOgImage call against the generated types.
  */
 import { defineOgImage } from '#imports'
