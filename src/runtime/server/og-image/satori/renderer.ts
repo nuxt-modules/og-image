@@ -3,6 +3,7 @@ import type { JpegOptions } from 'sharp'
 import type { OgImageRenderEventContext, Renderer, RuntimeFontConfig } from '../../../types'
 import { defu } from 'defu'
 import { tw4FontVars } from '#og-image-virtual/tw4-theme.mjs'
+import getAsyncLocalStorage from '#og-image/bindings/async-context'
 import compatibility from '#og-image/compatibility'
 import { withTimeout } from '../../util/withTimeout'
 import { useOgImageRuntimeConfig } from '../../utils'
@@ -18,25 +19,60 @@ const RE_SATORI_WARN_PREFIX = /^\s*WARN\s*/
 const RE_FONT_QUOTES = /^['"]|['"]$/g
 const RE_ALPHA_CHAR = /[a-z]/i
 
-// Capture Satori warnings during render
-function withWarningCapture<T>(fn: () => Promise<T>): Promise<{ result: T, warnings: string[] }> {
-  const warnings: string[] = []
-  const originalWarn = console.warn
-  console.warn = (...args: any[]) => {
-    const msg = args.map(a => typeof a === 'string' ? a : JSON.stringify(a)).join(' ')
-    // Only capture Satori-related warnings (they start with WARN or contain CSS property names)
-    if (msg.includes('WARN') || msg.includes('not supported') || msg.includes('Expected style'))
-      warnings.push(msg.replace(RE_SATORI_WARN_PREFIX, ''))
-    originalWarn.apply(console, args)
-  }
-  return fn()
-    .then(result => ({ result, warnings }))
-    .finally(() => {
-      console.warn = originalWarn
-    })
+// Satori reports warnings through the console. Only debug requests consume them.
+const captures = new Set<string[]>()
+let warningContext: import('node:async_hooks').AsyncLocalStorage<string[]> | undefined
+const originalLoggers = new WeakMap<typeof console.warn, typeof console.warn>()
+let activeLogger: typeof console.warn | undefined
+
+function captureWarning(args: unknown[]) {
+  const warnings = warningContext?.getStore()
+  if (!warnings || !captures.has(warnings))
+    return
+  const msg = args.filter(arg => typeof arg === 'string').join(' ')
+  if (msg.includes('WARN') || msg.includes('not supported') || msg.includes('Expected style'))
+    warnings.push(msg.replace(RE_SATORI_WARN_PREFIX, ''))
 }
 
-export async function createSvg(event: OgImageRenderEventContext): Promise<{ svg: string | void, warnings: string[], fonts: RuntimeFontConfig[] }> {
+async function withWarningCapture<T>(warnings: string[], fn: () => Promise<T>): Promise<T> {
+  // Even a single debug render can overlap unrelated console calls.
+  const AsyncLocalStorage = await getAsyncLocalStorage() ?? globalThis.process?.getBuiltinModule?.('node:async_hooks')?.AsyncLocalStorage
+  if (!AsyncLocalStorage)
+    return fn()
+  warningContext ??= new AsyncLocalStorage<string[]>()
+  if (!originalLoggers.has(console.warn)) {
+    const original = console.warn
+    function warn(...args: unknown[]) {
+      // A temporary logger can restore this hook after the last render finishes.
+      if (!captures.size && console.warn === warn)
+        console.warn = original
+      // A replacement logger may forward to an older hook. Only the outer hook captures.
+      const owner = originalLoggers.has(console.warn) ? console.warn : activeLogger
+      original.apply(console, args)
+      if (owner === warn)
+        captureWarning(args)
+    }
+    originalLoggers.set(warn, original)
+    console.warn = warn
+  }
+  activeLogger = console.warn
+  captures.add(warnings)
+  try {
+    return await warningContext.run(warnings, fn)
+  }
+  finally {
+    captures.delete(warnings)
+    if (!captures.size) {
+      // A logger can restore an earlier hook before the last render finishes.
+      const original = originalLoggers.get(console.warn)
+      if (original)
+        console.warn = original
+      activeLogger = undefined
+    }
+  }
+}
+
+export async function createSvg(event: OgImageRenderEventContext, captureWarnings = false): Promise<{ svg: string | void, warnings: string[], fonts: RuntimeFontConfig[] }> {
   const { options, timings } = event
   const { satoriOptions: _satoriOptions } = useOgImageRuntimeConfig()
   const { fontFamilyOverride, defaultFont } = getDefaultFontFamily(options)
@@ -113,9 +149,9 @@ export async function createSvg(event: OgImageRenderEventContext): Promise<{ svg
     height: options.height!,
   }) as SatoriOptions
 
-  const { result, warnings } = await timings.measure('render-satori', () => withWarningCapture(() =>
-    satori(vnodes, satoriOptions),
-  ))
+  const warnings: string[] = []
+  const render = () => satori(vnodes, satoriOptions)
+  const result = await timings.measure('render-satori', () => captureWarnings ? withWarningCapture(warnings, render) : render())
   return { svg: result && resolveSvgFilters(result), warnings, fonts }
 }
 
@@ -202,7 +238,7 @@ const SatoriRenderer: Renderer = {
   async debug(e) {
     const [vnodes, svgResult] = await Promise.all([
       createVNodes(e),
-      createSvg(e),
+      createSvg(e, true),
     ])
     return {
       vnodes,
