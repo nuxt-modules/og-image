@@ -21,11 +21,6 @@ vi.mock('../../src/runtime/server/og-image/takumi/nodes', () => ({
 vi.mock('../../src/runtime/server/util/fetchLocalAsset', () => ({}))
 vi.mock('../../src/runtime/server/util/ssrf', () => ({}))
 
-const inter = {
-  family: 'Inter',
-  src: 'inter.ttf',
-  data: () => readFile(resolve(import.meta.dirname, '../../src/runtime/public/_og-fonts/inter-400-latin.ttf')),
-}
 function missing(family: string, ms: number) {
   return {
     family,
@@ -49,7 +44,10 @@ it.each([
     timings: createTimings(),
     _nitro: { hooks: { callHook: async () => {} } },
   } as unknown as OgImageRenderEventContext
-  selectLazyFonts.mockReturnValueOnce([inter, missing('first', 0), missing('second', 30)])
+  const bytes = await readFile(resolve(import.meta.dirname, '../../src/runtime/public/_og-fonts/inter-400-latin.ttf'))
+  // A cached Inter can hide a retry that discarded every font. Load it after both failures.
+  const inter = { family: 'Inter', data: () => delay(100, bytes) }
+  selectLazyFonts.mockReturnValueOnce([missing('first', 0), missing('second', 30), inter])
   const actual = await renderer.createImage(event)
   selectLazyFonts.mockReturnValueOnce([inter])
   const expected = await renderer.createImage(event)
