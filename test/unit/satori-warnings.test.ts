@@ -151,6 +151,24 @@ describe('satori warning capture', () => {
     expect(warn).toHaveBeenCalledTimes(2)
   })
 
+  it('detaches a capture hook restored after the last debug render', async () => {
+    const original = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    let previous: typeof console.warn = original
+    render.mockImplementationOnce(async () => {
+      previous = console.warn
+      console.warn = (...args) => previous(...args)
+      return '<svg/>'
+    })
+    await renderer.debug(event())
+    const installed = console.warn
+    console.warn('forwarded')
+    expect(console.warn).toBe(installed)
+    console.warn = previous
+    console.warn('restored')
+    expect(original.mock.calls).toEqual([['forwarded'], ['restored']])
+    expect(console.warn).toBe(original)
+  })
+
   it('restores the console when the renderer throws synchronously', async () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
     render.mockImplementationOnce(() => {

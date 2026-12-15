@@ -43,6 +43,9 @@ async function withWarningCapture<T>(warnings: string[], fn: () => Promise<T>): 
   if (!originalLoggers.has(console.warn)) {
     const original = console.warn
     function warn(...args: unknown[]) {
+      // A temporary logger can restore this hook after the last render finishes.
+      if (!captures.size && console.warn === warn)
+        console.warn = original
       // A replacement logger may forward to an older hook. Only the outer hook captures.
       const owner = originalLoggers.has(console.warn) ? console.warn : activeLogger
       original.apply(console, args)

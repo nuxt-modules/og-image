@@ -217,8 +217,15 @@ export async function applyNitroPresetCompatibility(nitroConfig: NitroConfig, op
     nitroConfig.alias || {},
   )
   if (resolvedCompatibility.satori) {
-    // Vercel Edge supports async_hooks but does not expose process.getBuiltinModule.
-    nitroConfig.virtual!['#og-image/bindings/async-context'] = target.replace(RE_LEGACY_SUFFIX, '') === 'vercel-edge'
+    const preset = target.replace(RE_LEGACY_SUFFIX, '')
+    const cloudflareAls = preset.startsWith('cloudflare') && nitroConfig.cloudflare?.wrangler?.compatibility_flags?.includes('nodejs_als')
+    if (cloudflareAls) {
+      // Nitro only externalizes async_hooks automatically with full Node compatibility.
+      const presets = [nitroConfig.unenv ?? []].flat()
+      if (!presets.some(p => p.external?.includes('node:async_hooks')))
+        nitroConfig.unenv = [...presets, { external: ['node:async_hooks'] }]
+    }
+    nitroConfig.virtual!['#og-image/bindings/async-context'] = preset === 'vercel-edge' || cloudflareAls
       ? 'export { AsyncLocalStorage as default } from "node:async_hooks"'
       : 'export default globalThis.AsyncLocalStorage'
     // Resolve optional Satori assets only when its binding is enabled.

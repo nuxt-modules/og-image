@@ -41,8 +41,8 @@ async function createSatoriInstall(manifest: Record<string, unknown>, options: {
   return { harfbuzzDir, resolve }
 }
 
-async function apply(resolve: Resolver) {
-  const config: NitroConfig = { alias: {}, virtual: {} }
+async function apply(resolve: Resolver, cloudflare?: NitroConfig['cloudflare']) {
+  const config: NitroConfig = { alias: {}, virtual: {}, cloudflare }
   await applyNitroPresetCompatibility(config, {
     resolve,
     detectedRenderers: new Set<RendererType>(['satori']),
@@ -63,10 +63,13 @@ afterAll(async () => {
   await rm(root, { recursive: true, force: true })
 })
 
-it('isolates concurrent Satori debug contexts on Vercel Edge without process.getBuiltinModule', async () => {
-  state.preset = 'vercel-edge'
+it.each([
+  ['vercel-edge', undefined],
+  ['cloudflare-module', { nodeCompat: false, wrangler: { compatibility_flags: ['nodejs_als'] } }],
+] satisfies [string, NitroConfig['cloudflare']][])('isolates Satori debug contexts on %s without process.getBuiltinModule', async (preset, cloudflare) => {
+  state.preset = preset
   const { resolve } = await createSatoriInstall({ version: '0.65.0' })
-  const config = await apply(resolve)
+  const config = await apply(resolve, cloudflare)
   const code = config.virtual?.['#og-image/bindings/async-context']
   vi.spyOn(process, 'getBuiltinModule').mockReturnValue(undefined)
   try {
@@ -81,6 +84,15 @@ it('isolates concurrent Satori debug contexts on Vercel Edge without process.get
   finally {
     vi.restoreAllMocks()
   }
+})
+
+it('uses the global fallback on Cloudflare without the async context flag', async () => {
+  state.preset = 'cloudflare-module'
+  const { resolve } = await createSatoriInstall({ version: '0.65.0' })
+  const config = await apply(resolve, { nodeCompat: false })
+  const code = config.virtual?.['#og-image/bindings/async-context']
+  const binding = await import(`data:text/javascript,${encodeURIComponent(String(code))}`)
+  expect(binding.default).toBe(Reflect.get(globalThis, 'AsyncLocalStorage'))
 })
 
 describe('satori HarfBuzz compatibility', () => {
