@@ -51,8 +51,10 @@ describe('nuxt fonts detection', () => {
       overrides: {
         modulesDir: [modulesDir],
         modules,
-        // Nuxt UI currently ships Fonts 0.x. Exercise its installation path with Fonts 1.x.
-        alias: compatible ? { '@nuxt/fonts': fileURLToPath(import.meta.resolve('@nuxt/fonts')) } : {},
+        // Exercise Nuxt UI's installation path with either major of Nuxt Fonts.
+        alias: order === 'absent'
+          ? {}
+          : { '@nuxt/fonts': fileURLToPath(import.meta.resolve(compatible ? '@nuxt/fonts' : '@nuxt/fonts-legacy')) },
         dev: false,
         devtools: { enabled: false },
         telemetry: false,
