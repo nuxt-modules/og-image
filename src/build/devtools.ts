@@ -5,7 +5,7 @@ import type { ModuleOptions } from '../module'
 import type { ClientFunctions, CreateComponentOptions, ServerFunctions } from '../rpc-types'
 import { existsSync, mkdirSync } from 'node:fs'
 import { readFile, writeFile } from 'node:fs/promises'
-import { updateTemplates, useNuxt } from '@nuxt/kit'
+import { useNuxt } from '@nuxt/kit'
 import { setupDevToolsUI as _setupDevToolsUI, setupDevToolsRpc } from 'nuxtseo-shared/devtools'
 import { isAbsolute, join, relative, resolve as resolvePath } from 'pathe'
 import { RE_RENDERER_SUFFIX } from '../util.ts'
@@ -151,7 +151,7 @@ export function setupDevToolsUI(options: ModuleOptions, resolve: Resolver['resol
       const templatePath = join(communityTemplatesDir, dotNotationName)
       const template = (await readFile(templatePath, 'utf-8')).replace('{{ title }}', `{{ title }} - Ejected!`)
       await writeFile(newPath, template, { encoding: 'utf-8' })
-      await updateTemplates({ filter: t => t.filename.includes('nuxt-og-image/components.mjs') || t.filename.includes('nuxt-og-image/component-hashes.mjs') })
+      await nuxt.callHook('builder:generateApp', { filter: t => t.filename.includes('nuxt-og-image/components.mjs') || t.filename.includes('nuxt-og-image/component-hashes.mjs') })
       const nitro = await useNitro
       await nitro.hooks.callHook('rollup:reload')
       return newPath
@@ -175,7 +175,7 @@ export function setupDevToolsUI(options: ModuleOptions, resolve: Resolver['resol
       const template = getStarterTemplate(renderer, cssFramework)
       await writeFile(outputPath, template, { encoding: 'utf-8' })
       await insertDefineOgImage(name, pageFile)
-      await updateTemplates({ filter: t => t.filename.includes('nuxt-og-image/components.mjs') || t.filename.includes('nuxt-og-image/component-hashes.mjs') })
+      await nuxt.callHook('builder:generateApp', { filter: t => t.filename.includes('nuxt-og-image/components.mjs') || t.filename.includes('nuxt-og-image/component-hashes.mjs') })
       const nitro = await useNitro
       await nitro.hooks.callHook('rollup:reload')
       return outputPath
