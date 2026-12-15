@@ -61,10 +61,44 @@ if (!(globalThis as any)[signalKey]) {
 }
 
 // Satori normally outlines glyphs. Embedded SVG images can still contain live text.
-const RE_FONT_DEPENDENT_ELEMENT = /<(?:[^<>\s/:]+:)?(?:text|image|feImage)\b/i
+const RE_FONT_DEPENDENT_ELEMENT = /<(?:[^<>\s/:]+:)?(?:text|image|feImage)\b/gi
+const RE_ATTRIBUTE = /\s+([\w:.-]+)\s*=\s*(?:"([^"<]*)"|'([^'<]*)')/y
+// The PNG signature and first IHDR chunk distinguish PNGs from mislabeled SVGs.
+const RE_INLINE_PNG = /^data:image\/png;base64,iVBORw0KGgoAAAANSUhEUg[\w+/]+={0,2}$/
+
+function isInlinePng(svg: string, start: number): boolean {
+  const end = svg.indexOf('>', start)
+  if (end === -1)
+    return false
+
+  // Read consecutive quoted attributes so a title or a second href cannot mask an SVG.
+  const attributes = svg.slice(start, end)
+  let offset = 0
+  let found = false
+  while (offset < attributes.length) {
+    RE_ATTRIBUTE.lastIndex = offset
+    const match = RE_ATTRIBUTE.exec(attributes)
+    if (!match)
+      break
+    offset = RE_ATTRIBUTE.lastIndex
+    const [, name, doubleQuoted, singleQuoted] = match
+    if (name === 'href' || name?.endsWith(':href')) {
+      if (found || (name !== 'href' && name !== 'xlink:href') || !RE_INLINE_PNG.test(doubleQuoted ?? singleQuoted ?? ''))
+        return false
+      found = true
+    }
+  }
+  return found && /^\s*\/?$/.test(attributes.slice(offset))
+}
 
 export function shouldLoadSystemFonts(svg: string, explicit?: boolean): boolean {
-  return explicit ?? RE_FONT_DEPENDENT_ELEMENT.test(svg)
+  if (explicit !== undefined)
+    return explicit
+  for (const match of svg.matchAll(RE_FONT_DEPENDENT_ELEMENT)) {
+    if (match[0] !== '<image' || !isInlinePng(svg, match.index + match[0].length))
+      return true
+  }
+  return false
 }
 
 // Proxy class matching Resvg interface but delegating to worker
