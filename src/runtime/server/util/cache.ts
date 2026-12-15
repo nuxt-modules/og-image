@@ -7,6 +7,8 @@ import { useStorage } from '#nuxtseo/nitro'
 import { logger } from '../../logger'
 import { toStorageKey } from './storageKey'
 
+const directReadDrivers = new Set(['memory', 'nuxt-og-image-lru-cache', 'redis', 'cloudflare-kv-binding'])
+
 /**
  * Emit a single warning per Nitro app when the cache backend is unreachable.
  * Throttled via a flag stashed on the Nitro app so a broken binding doesn't
@@ -33,17 +35,24 @@ export async function useOgImageBufferCache(ctx: OgImageRenderEventContext, opti
   // Cloudflare KV binding is only bound at runtime in the Worker, not during prerender (#613).
   const intentionallyEnabled = options.baseCacheKey !== false && !import.meta.dev && !import.meta.prerender && maxAge > 0
   let enabled = intentionallyEnabled
-  const cache = options.baseCacheKey === false
-    ? undefined
-    : prefixStorage(useStorage(), withTrailingSlash(options.baseCacheKey))
+  const baseCacheKey = options.baseCacheKey
+  const storage = baseCacheKey === false ? undefined : useStorage()
+  const cache = storage && baseCacheKey !== false ? prefixStorage(storage, withTrailingSlash(baseCacheKey)) : undefined
   // `ctx.key` is an identity that hooks may also set. The stored key is always its digest.
   const key = toStorageKey('image', ctx.key)
 
   // cache will invalidate if the options change
   let cachedItem: BufferSource | false = false
   let cacheExpiresAt = 0
-  if (enabled && cache) {
-    const entry = await cache.getItem(key).catch((e) => {
+  if (enabled && cache && storage) {
+    const { driver } = storage.getMount(`${baseCacheKey}/${key}`)
+    // Some drivers return stale values or suppress errors when reading a key.
+    const canReadDirectly = directReadDrivers.has(driver.name || '') || (driver.name === 'lru-cache' && !driver.options?.allowStale)
+    const entry = await (async () => {
+      if (canReadDirectly || await cache.hasItem(key))
+        return cache.getItem(key)
+      return null
+    })().catch((e) => {
       // An unreachable backend must leave the render usable and skip cache writes.
       enabled = false
       warnCacheBackendUnreachable(ctx, options.baseCacheKey, e)

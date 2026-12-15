@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 // Storage backing `useStorage()` that always misses, so every render is written back.
 const storage = {
+  getMount: () => ({ driver: { name: 'memory' } }),
   getItem: vi.fn(async () => null),
   setItem: vi.fn(async () => {}),
   removeItem: vi.fn(async () => {}),

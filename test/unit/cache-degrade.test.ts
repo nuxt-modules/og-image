@@ -2,7 +2,9 @@ import { describe, expect, it, vi } from 'vitest'
 
 // Use an unavailable KV binding to exercise recovery from a failed cache read.
 const storage = {
-  getItem: vi.fn(async () => {
+  getMount: vi.fn(() => ({ driver: { name: 'cloudflare-kv-binding' } })),
+  hasItem: vi.fn(async () => true),
+  getItem: vi.fn<() => Promise<unknown>>(async () => {
     throw new Error('KV unreachable')
   }),
   setItem: vi.fn(async () => {}),
@@ -32,6 +34,26 @@ function makeCtx(nitro: any = {}) {
 }
 
 describe('useOgImageBufferCache backend degradation', () => {
+  it('disables caching when a driver reports outages as cache misses on reads', async () => {
+    storage.getMount.mockReturnValueOnce({ driver: { name: 'azure-storage-blob' } })
+    storage.getItem.mockResolvedValueOnce(null)
+    storage.hasItem.mockRejectedValueOnce(new Error('Storage unreachable'))
+    const warn = vi.spyOn(logger, 'warn').mockImplementation(() => {})
+    try {
+      const ctx = makeCtx()
+      const result = await useOgImageBufferCache(ctx, { baseCacheKey: 'og', cacheMaxAgeSeconds: 3600 })
+      if (!result)
+        throw new Error('Expected buffer cache')
+
+      expect(result.enabled).toBe(false)
+      expect(ctx.e._headers['Cache-Control']).toContain('no-store')
+    }
+    finally {
+      storage.getItem.mockReset()
+      warn.mockRestore()
+    }
+  })
+
   it('disables caching for a request when the read fails', async () => {
     const warn = vi.spyOn(logger, 'warn').mockImplementation(() => {})
     const ctx = makeCtx()
