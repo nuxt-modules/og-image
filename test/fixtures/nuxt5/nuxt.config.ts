@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { setImmediate } from 'node:timers/promises'
 import NuxtOgImage from 'nuxt-og-image'
 import NuxtSiteConfig from 'nuxt-site-config'
 
@@ -7,9 +8,14 @@ export default defineNuxtConfig({
   vite: { resolve: { dedupe: ['nuxt', 'vue', 'vue-router'] } },
   modules: [NuxtSiteConfig, NuxtOgImage],
   hooks: {
-    'nuxt-og-image:runtime-config': function (config) {
+    'nuxt-og-image:runtime-config': async function (config) {
       const includeTwitter: boolean = config.includeTwitter
       assert.equal(includeTwitter, true)
+      const override = process.env.NUXT_TEST_TWITTER_HOOK
+      if (override !== undefined) {
+        await setImmediate()
+        config.includeTwitter = override === 'true'
+      }
     },
   },
   ogImage: {

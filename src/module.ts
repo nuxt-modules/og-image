@@ -1867,7 +1867,7 @@ export const staticFontCacheDir = ${JSON.stringify(getStaticFontCacheDir(nuxt.op
         colorPreference = colorModeOptions.fallback
       if (!colorPreference || colorPreference === 'system')
         colorPreference = 'light'
-      const includeTwitter = config.includeTwitter
+      let includeTwitter = config.includeTwitter
         ?? (nuxt.options as { seo?: { automaticTwitterTags?: boolean } }).seo?.automaticTwitterTags
       const runtimeConfig = {
         version,
@@ -1878,7 +1878,14 @@ export const staticFontCacheDir = ${JSON.stringify(getStaticFontCacheDir(nuxt.op
         publicStoragePath: `root${publicDirAbs.replace(nuxt.options.rootDir, '').replaceAll('/', ':')}`,
         defaults: config.defaults,
         debug: config.debug,
-        includeTwitter: includeTwitter ?? true,
+        get includeTwitter() {
+          return includeTwitter ?? true
+        },
+        // A hook can opt in even when it writes the boolean already returned by the getter.
+        set includeTwitter(value: boolean) {
+          includeTwitter = value
+          this.includeTwitterOnOgKey = value
+        },
         // Nuxt 5's Unhead validator warns about Twitter tags.
         includeTwitterOnOgKey: includeTwitter !== undefined || Number.parseInt(getNuxtVersion(nuxt), 10) < 5,
         // avoid adding credentials
@@ -1916,7 +1923,13 @@ export const staticFontCacheDir = ${JSON.stringify(getStaticFontCacheDir(nuxt.op
         runtimeConfig.rootDir = nuxt.options.rootDir
         runtimeConfig.communityTemplatesDir = resolve('./runtime/app/components/Templates/Community')
       }
-      nuxt.hooks.callHook('nuxt-og-image:runtime-config', runtimeConfig)
+      await nuxt.hooks.callHook('nuxt-og-image:runtime-config', runtimeConfig)
+      Object.defineProperty(runtimeConfig, 'includeTwitter', {
+        value: runtimeConfig.includeTwitter,
+        writable: true,
+        enumerable: true,
+        configurable: true,
+      })
       // @ts-expect-error untyped
       nuxt.options.runtimeConfig['nuxt-og-image'] = runtimeConfig
 
