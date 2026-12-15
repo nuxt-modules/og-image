@@ -8,6 +8,8 @@ import type { SameOriginPath } from './server/util/ssrf'
 import type { Timings } from './server/util/timings'
 
 export interface OgImageRenderEventContext {
+  /** Cancels work when the request's render deadline expires. */
+  signal?: AbortSignal
   e: H3Event
   extension: 'png' | 'jpeg' | 'jpg' | 'webp' | 'svg' | 'html' | 'json' | 'mp4'
   key: string
