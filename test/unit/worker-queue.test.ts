@@ -15,6 +15,7 @@ interface Response {
 function createTestWorker(options: { crash?: boolean, ready?: boolean, respond?: boolean, responseDelay?: number } = {}) {
   const emitter = new EventEmitter()
   const worker = {
+    exit: () => emitter.emit('exit', 1),
     on: (event: string, listener: (...args: any[]) => void) => {
       emitter.on(event, listener)
       return worker
@@ -46,6 +47,15 @@ function createTestWorker(options: { crash?: boolean, ready?: boolean, respond?:
 
 function enqueueValue(queue: ReturnType<typeof createWorkerQueue<Message, Response>>, value: string, failDispatch = false) {
   return queue.enqueue(({ id }) => ({ id, value, failDispatch })).then(response => response.value)
+}
+
+function createSlowExitQueue(timeout = 100) {
+  const exit = Promise.withResolvers<number>()
+  const worker = createTestWorker({ respond: false })
+  worker.terminate.mockReturnValue(exit.promise)
+  const createWorker = vi.fn(() => createTestWorker()).mockReturnValueOnce(worker)
+  const queue = createWorkerQueue<Message, Response>({ createWorker, executionTimeout: timeout, startupTimeout: timeout, label: 'test' })
+  return { createWorker, exit, queue, worker }
 }
 
 describe('worker queue', () => {
@@ -88,6 +98,77 @@ describe('worker queue', () => {
     await expect(next).resolves.toBe('next')
     expect(worker.terminate).toHaveBeenCalledOnce()
     expect(workers).toBe(2)
+    queue.shutdown()
+  })
+
+  it('rejects a canceled render immediately but waits for worker exit before replacing it', async () => {
+    const { createWorker, exit, queue, worker } = createSlowExitQueue()
+    const controller = new AbortController()
+    const canceled = queue.enqueue(({ id }) => ({ id, value: 'active' }), controller.signal)
+    const next = enqueueValue(queue, 'next')
+    await Promise.resolve()
+    expect(worker.postMessage).toHaveBeenCalledOnce()
+    controller.abort(new Error('request timed out'))
+    await expect(canceled).rejects.toThrow('request timed out')
+    expect(worker.terminate).toHaveBeenCalledOnce()
+    expect(createWorker).toHaveBeenCalledOnce()
+
+    worker.exit()
+    exit.resolve(0)
+    await expect(next).resolves.toBe('next')
+    expect(createWorker).toHaveBeenCalledTimes(2)
+    queue.shutdown()
+  })
+
+  it('honors queued cancellation and shutdown while a worker exits', async () => {
+    const { createWorker, exit, queue, worker } = createSlowExitQueue()
+    const active = new AbortController()
+    const render = queue.enqueue(({ id }) => ({ id, value: 'active' }), active.signal)
+    active.abort(new Error('canceled'))
+    await expect(render).rejects.toThrow('canceled')
+
+    const queued = new AbortController()
+    const canceled = queue.enqueue(({ id }) => ({ id, value: 'queued' }), queued.signal)
+    const last = enqueueValue(queue, 'last')
+    queued.abort(new Error('queue expired'))
+    await expect(canceled).rejects.toThrow('queue expired')
+    queue.shutdown()
+    await expect(last).rejects.toThrow('worker terminated')
+    exit.resolve(0)
+    await exit.promise
+    expect(worker.terminate).toHaveBeenCalledOnce()
+    expect(createWorker).toHaveBeenCalledOnce()
+  })
+
+  it('recovers after a worker exits even if termination failed', async () => {
+    const { createWorker, exit, queue, worker } = createSlowExitQueue()
+    const controller = new AbortController()
+    const render = queue.enqueue(({ id }) => ({ id, value: 'active' }), controller.signal)
+    const queued = enqueueValue(queue, 'queued')
+    controller.abort(new Error('canceled'))
+    await expect(render).rejects.toThrow('canceled')
+    exit.reject(new Error('termination failed'))
+    await expect(queued).rejects.toThrow('termination failed')
+    expect(createWorker).toHaveBeenCalledOnce()
+
+    worker.exit()
+    await expect(enqueueValue(queue, 'recovered')).resolves.toBe('recovered')
+    expect(createWorker).toHaveBeenCalledTimes(2)
+    queue.shutdown()
+  })
+
+  it('bounds the wait for a stuck worker and recovers after it exits', async () => {
+    const { createWorker, exit, queue } = createSlowExitQueue(10)
+    const active = enqueueValue(queue, 'active')
+    const queued = enqueueValue(queue, 'queued')
+    await expect(active).rejects.toThrow('render timed out')
+    await expect(queued).rejects.toThrow('worker termination timed out')
+    await expect(enqueueValue(queue, 'late')).rejects.toThrow('worker termination timed out')
+    expect(createWorker).toHaveBeenCalledOnce()
+
+    exit.resolve(0)
+    await exit.promise
+    await expect(enqueueValue(queue, 'recovered')).resolves.toBe('recovered')
     queue.shutdown()
   })
 
