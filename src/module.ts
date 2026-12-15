@@ -1827,8 +1827,12 @@ export const staticFontCacheDir = ${JSON.stringify(getStaticFontCacheDir(nuxt.op
           (target as OgImageRuntimeConfig).prerenderDynamicUrls = prerenderDynamicUrls
       }
     }
+    const nitroVersion = nitroCompatibility._tag === 'nitro-v3' ? 3 : 2
+    const defaultCacheDriver = nitroVersion === 3 && config.runtimeCacheStorage === true
+      ? await resolver.resolvePath('./runtime/server/og-image/cache/lru-driver')
+      : 'lru-cache'
     nuxt.hooks.hook('nitro:config', async (nitroConfig) => {
-      const storage = configureRuntimeCacheStorage(config, nitroConfig, nitroCompatibility._tag === 'nitro-v3' ? 3 : 2)
+      const storage = configureRuntimeCacheStorage(config, nitroConfig, nitroVersion, defaultCacheDriver)
       await resolveRuntimeCacheDriver(storage, nitroConfig, nuxt.options.rootDir)
       hasUnboundedRuntimeCache = storage?.driver === 'memory'
       syncPrerenderDynamicUrls(nitroConfig.prerender?.ignore, [
