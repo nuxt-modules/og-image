@@ -1,6 +1,7 @@
 import type { ActiveHeadEntry, Head, ResolvableMeta, UseHeadInput } from '@unhead/vue'
 import type { RouteLocationNormalizedLoaded } from 'vue-router'
-import type { DefineOgImageInput, OgImageOptions, OgImageOptionsInternal, OgImagePrebuilt, OgImageRuntimeConfig } from '../types'
+import type { GenerateMetaOptions } from '../shared'
+import type { DefineOgImageInput, OgImageOptions, OgImageOptionsInternal, OgImagePrebuilt } from '../types'
 import { defu } from 'defu'
 import { injectHead, useHead, useRuntimeConfig, useState } from 'nuxt/app'
 import { joinURL, withQuery } from 'ufo'
@@ -130,7 +131,7 @@ export function clientProcessOgImageOptions(
 ): string[] {
   const inputs = Array.isArray(input) ? input : [input]
   const rc = useRuntimeConfig()
-  const publicCfg = (rc.public?.['nuxt-og-image'] as { defaults?: Record<string, any>, includeTwitter?: OgImageRuntimeConfig['includeTwitter'], hasServerRuntime?: boolean } | undefined) || {}
+  const publicCfg = (rc.public?.['nuxt-og-image'] as (GenerateMetaOptions & { defaults?: Record<string, any>, hasServerRuntime?: boolean }) | undefined) || {}
   const defaults = publicCfg.defaults || {}
   if (isHydrating) {
     // Reuse server metadata instead of rebuilding signed or prerendered URLs.
@@ -149,7 +150,6 @@ export function clientProcessOgImageOptions(
   }
   const baseURL = rc.app.baseURL
   const resolveImageUrl = createSitePathResolver({ absolute: true, withBase: true, canonical: false })
-  const metaOptions = { includeTwitter: publicCfg.includeTwitter }
   const paths: string[] = []
 
   // Link previews read og:video from the server HTML. The client cannot tell a component's renderer,
@@ -171,7 +171,7 @@ export function clientProcessOgImageOptions(
     if ((validOptions as OgImagePrebuilt).url) {
       const url = (validOptions as OgImagePrebuilt).url as string
       const absoluteUrl = /^https?:\/\//.test(url) ? url : toValue(resolveImageUrl(url))
-      registerClientOgHead(ogKey, { meta: generateMeta(absoluteUrl, withoutVideo(validOptions), metaOptions) })
+      registerClientOgHead(ogKey, { meta: generateMeta(absoluteUrl, withoutVideo(validOptions), publicCfg) })
       paths.push(url)
       continue
     }
@@ -179,7 +179,7 @@ export function clientProcessOgImageOptions(
     // SSR: route through the resolver for a guaranteed match with the server URL.
     if (hasServerRuntime) {
       const finalUrl = buildResolverUrl(baseURL, basePath, ogKey, route.query as Record<string, any> | undefined)
-      registerClientOgHead(ogKey, { meta: generateMeta(toValue(resolveImageUrl(finalUrl)), withoutVideo(validOptions), metaOptions) })
+      registerClientOgHead(ogKey, { meta: generateMeta(toValue(resolveImageUrl(finalUrl)), withoutVideo(validOptions), publicCfg) })
       paths.push(finalUrl)
       continue
     }
@@ -200,7 +200,7 @@ export function clientProcessOgImageOptions(
     const imageUrl = rc.app.cdnURL
       ? withQuery(joinURL(rc.app.cdnURL, result.url), query)
       : toValue(resolveImageUrl(finalUrl))
-    registerClientOgHead(ogKey, { meta: generateMeta(imageUrl, withoutVideo(opts), metaOptions) }, { processTemplateParams: true })
+    registerClientOgHead(ogKey, { meta: generateMeta(imageUrl, withoutVideo(opts), publicCfg) }, { processTemplateParams: true })
     paths.push(finalUrl)
   }
 

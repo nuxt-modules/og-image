@@ -1,5 +1,5 @@
 import type { ResolvableMeta } from '@unhead/vue'
-import type { OgImageOptions, OgImageOptionsInternal, OgImagePrebuilt, OgImageRuntimeConfig } from './types'
+import type { OgImageOptions, OgImageOptionsInternal, OgImagePrebuilt } from './types'
 import { defu } from 'defu'
 import { toValue } from 'vue'
 
@@ -25,19 +25,20 @@ export function withoutVideo<T extends object>(options: T): T {
 
 export interface GenerateMetaOptions {
   /**
-   * Emit Twitter card meta tags (`twitter:card`, `twitter:image`, etc) alongside
-   * the Open Graph image tags.
+   * Emit Twitter card meta tags (`twitter:card`, `twitter:image`, etc).
    *
    * @default true
    */
-  includeTwitter?: OgImageRuntimeConfig['includeTwitter']
+  includeTwitter?: boolean
+  /** Also emit Twitter tags for the default OG image when Twitter tags are enabled. */
+  includeTwitterOnOgKey?: boolean
 }
 
 export function generateMeta(url: OgImagePrebuilt['url'] | string, resolvedOptions: OgImageOptions | OgImagePrebuilt, metaOptions: GenerateMetaOptions = {}): ResolvableMeta[] {
   const key = resolvedOptions.key || 'og'
   const isTwitterOnly = key === 'twitter'
-  const twitter = metaOptions.includeTwitter ?? true
-  const includeTwitter = isTwitterOnly ? twitter !== false : key === 'og' && twitter === true
+  const includeTwitter = metaOptions.includeTwitter !== false
+    && (isTwitterOnly || (key === 'og' && metaOptions.includeTwitterOnOgKey !== false))
 
   const meta: ResolvableMeta[] = []
 

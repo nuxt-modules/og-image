@@ -1867,10 +1867,8 @@ export const staticFontCacheDir = ${JSON.stringify(getStaticFontCacheDir(nuxt.op
         colorPreference = colorModeOptions.fallback
       if (!colorPreference || colorPreference === 'system')
         colorPreference = 'light'
-      // Nuxt 5's Unhead validator warns about Twitter tags.
-      const includeTwitter: OgImageRuntimeConfig['includeTwitter'] = config.includeTwitter
+      const includeTwitter = config.includeTwitter
         ?? (nuxt.options as { seo?: { automaticTwitterTags?: boolean } }).seo?.automaticTwitterTags
-        ?? (Number.parseInt(getNuxtVersion(nuxt), 10) >= 5 ? 'explicit' : true)
       const runtimeConfig = {
         version,
         // binding options
@@ -1880,7 +1878,9 @@ export const staticFontCacheDir = ${JSON.stringify(getStaticFontCacheDir(nuxt.op
         publicStoragePath: `root${publicDirAbs.replace(nuxt.options.rootDir, '').replaceAll('/', ':')}`,
         defaults: config.defaults,
         debug: config.debug,
-        includeTwitter,
+        includeTwitter: includeTwitter ?? true,
+        // Nuxt 5's Unhead validator warns about Twitter tags.
+        includeTwitterOnOgKey: includeTwitter !== undefined || Number.parseInt(getNuxtVersion(nuxt), 10) < 5,
         // avoid adding credentials
         baseCacheKey,
         buildCacheDir,
@@ -1934,6 +1934,7 @@ export const staticFontCacheDir = ${JSON.stringify(getStaticFontCacheDir(nuxt.op
         'nuxt-og-image': {
           defaults: runtimeConfig.defaults,
           includeTwitter: runtimeConfig.includeTwitter,
+          includeTwitterOnOgKey: runtimeConfig.includeTwitterOnOgKey,
           browserEnabled: runtimeConfig.browserEnabled,
           hasServerRuntime: !(nuxt.options as any)._generate && !nuxt.options.nitro?.static,
         },
