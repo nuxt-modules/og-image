@@ -1,4 +1,5 @@
 import type { NitroConfig } from 'nitropack'
+import { createStorage } from 'unstorage'
 import { describe, expect, it } from 'vitest'
 import { configureRuntimeCacheStorage, resolveRuntimeCacheDriver } from '../../src/build/runtime-cache'
 import lruCacheDriver from '../../src/runtime/server/og-image/cache/lru-driver'
@@ -6,6 +7,18 @@ import lruCacheDriver from '../../src/runtime/server/og-image/cache/lru-driver'
 type CacheConfig = NitroConfig & { kv?: NitroConfig['storage'] }
 
 describe('runtime cache mounts', () => {
+  it.each([
+    ['a BigInt', 12345678901234567890n],
+    ['an object containing a BigInt', { value: 12345678901234567890n }],
+  ] as const)('stores %s as raw data within the byte limit', async (_description, value) => {
+    const storage = createStorage({ driver: lruCacheDriver({ max: 0, maxSize: 45 }) })
+    await storage.setItem('earlier', 'a'.repeat(30))
+    await storage.setItemRaw('raw', value)
+
+    expect(await storage.getItemRaw('raw')).toEqual(value)
+    expect(await storage.getItem('earlier')).toBeNull()
+  })
+
   it('evicts the least recently used entry when the bundled driver reaches its byte limit', () => {
     const cache = lruCacheDriver({ max: 0, maxSize: 12 })
     const image = new Uint8Array([1, 2, 3])

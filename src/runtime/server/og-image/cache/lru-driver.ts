@@ -10,7 +10,9 @@ const encoder = new TextEncoder()
 function byteLength(value: unknown): number {
   if (value instanceof ArrayBuffer || ArrayBuffer.isView(value))
     return value.byteLength
-  const data = typeof value === 'string' ? value : JSON.stringify(value) ?? ''
+  const data = typeof value === 'string'
+    ? value
+    : JSON.stringify(value, (_key, entry: unknown) => typeof entry === 'bigint' ? entry.toString() : entry) ?? ''
   return typeof Buffer === 'undefined' ? encoder.encode(data).length : Buffer.byteLength(data)
 }
 
