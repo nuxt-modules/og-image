@@ -116,6 +116,16 @@ async function main() {
     const html = await pageResponse.text()
     const imageUrl = html.match(/<meta[^>]+property="og:image"[^>]+content="([^"]+)"/)?.[1]
     assert.ok(imageUrl, 'Rendered page is missing its og:image meta tag')
+    assert.doesNotMatch(html, /<meta[^>]+name="twitter:/, 'Nuxt 5 emitted Twitter tags for the default OG image')
+
+    const twitterPage = await fetch(`${origin}/?card=twitter`)
+    assert.equal(twitterPage.status, 200)
+    const twitterHtml = await twitterPage.text()
+    const twitterImageUrl = twitterHtml.match(/<meta[^>]+name="twitter:image"[^>]+content="([^"]+)"/)?.[1]
+    const twitterPageOgImageUrl = twitterHtml.match(/<meta[^>]+property="og:image"[^>]+content="([^"]+)"/)?.[1]
+    assert.ok(twitterImageUrl, 'A Twitter image key should render its Twitter image tag')
+    assert.ok(twitterPageOgImageUrl, 'A Twitter image key should keep the Open Graph image')
+    assert.notEqual(twitterImageUrl, twitterPageOgImageUrl)
 
     const parsedImageUrl = new URL(imageUrl)
     const resolverResponse = await fetch(`${origin}/_og/r/`, {

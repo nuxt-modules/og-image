@@ -1,5 +1,5 @@
 import type { ResolvableMeta } from '@unhead/vue'
-import type { OgImageOptions, OgImageOptionsInternal, OgImagePrebuilt } from './types'
+import type { OgImageOptions, OgImageOptionsInternal, OgImagePrebuilt, OgImageRuntimeConfig } from './types'
 import { defu } from 'defu'
 import { toValue } from 'vue'
 
@@ -30,13 +30,14 @@ export interface GenerateMetaOptions {
    *
    * @default true
    */
-  includeTwitter?: boolean
+  includeTwitter?: OgImageRuntimeConfig['includeTwitter']
 }
 
 export function generateMeta(url: OgImagePrebuilt['url'] | string, resolvedOptions: OgImageOptions | OgImagePrebuilt, metaOptions: GenerateMetaOptions = {}): ResolvableMeta[] {
   const key = resolvedOptions.key || 'og'
   const isTwitterOnly = key === 'twitter'
-  const includeTwitter = (key === 'og' || key === 'twitter') && metaOptions.includeTwitter !== false
+  const twitter = metaOptions.includeTwitter ?? true
+  const includeTwitter = isTwitterOnly ? twitter !== false : key === 'og' && twitter === true
 
   const meta: ResolvableMeta[] = []
 

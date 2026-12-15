@@ -44,8 +44,8 @@ export interface OgImageRuntimeConfig {
 
   defaults: Omit<OgImageOptions, 'component' | 'renderer' | 'props' | 'url' | 'html' | 'key' | 'cacheKey' | '_query' | '_hash' | 'socialPreview'>
   debug: boolean
-  /** Whether twitter:* meta tags are emitted alongside og:image tags */
-  includeTwitter: boolean
+  /** Whether to emit Twitter tags automatically or only for the Twitter image key. */
+  includeTwitter: boolean | 'explicit'
   baseCacheKey: string | false
   hasNuxtIcon: boolean
   hasNuxtContent?: boolean

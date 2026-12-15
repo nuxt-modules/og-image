@@ -1,6 +1,6 @@
 import type { ActiveHeadEntry, Head, ResolvableMeta, UseHeadInput } from '@unhead/vue'
 import type { RouteLocationNormalizedLoaded } from 'vue-router'
-import type { DefineOgImageInput, OgImageOptions, OgImageOptionsInternal, OgImagePrebuilt } from '../types'
+import type { DefineOgImageInput, OgImageOptions, OgImageOptionsInternal, OgImagePrebuilt, OgImageRuntimeConfig } from '../types'
 import { defu } from 'defu'
 import { injectHead, useHead, useRuntimeConfig, useState } from 'nuxt/app'
 import { joinURL, withQuery } from 'ufo'
@@ -130,7 +130,7 @@ export function clientProcessOgImageOptions(
 ): string[] {
   const inputs = Array.isArray(input) ? input : [input]
   const rc = useRuntimeConfig()
-  const publicCfg = (rc.public?.['nuxt-og-image'] as { defaults?: Record<string, any>, includeTwitter?: boolean, hasServerRuntime?: boolean } | undefined) || {}
+  const publicCfg = (rc.public?.['nuxt-og-image'] as { defaults?: Record<string, any>, includeTwitter?: OgImageRuntimeConfig['includeTwitter'], hasServerRuntime?: boolean } | undefined) || {}
   const defaults = publicCfg.defaults || {}
   if (isHydrating) {
     // Reuse server metadata instead of rebuilding signed or prerendered URLs.
