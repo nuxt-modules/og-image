@@ -34,7 +34,7 @@ parentPort.on('message', async (message) => {
   const { id, nodes, layout, fonts, images, format } = message
   try {
     const failedFonts = new Set()
-    const loaders = fonts.map(font => ({
+    let loaders = fonts.map(font => ({
       ...font,
       data: () => readFromMain(id, 'font', font.key).catch((err) => {
         failedFonts.add(font.key)
@@ -46,12 +46,19 @@ parentPort.on('message', async (message) => {
       fonts,
       images: { sources: images, fetch: async src => new Response(await readFromMain(id, 'image', src)), throwOnError: false },
     })
-    // A font that fails to load rejects prepare, so render without it instead
-    const prepared = await prepare(loaders).catch((err) => {
-      if (failedFonts.size === 0)
-        throw err
-      return prepare(loaders.filter(font => !failedFonts.has(font.key)))
-    })
+    // Concurrent reads can reject at different times. Every retry must drop a failed font.
+    let prepared
+    while (true) {
+      try {
+        prepared = await prepare(loaders)
+        break
+      } catch (err) {
+        const remaining = loaders.filter(font => !failedFonts.has(font.key))
+        if (remaining.length === loaders.length)
+          throw err
+        loaders = remaining
+      }
+    }
     const image = await renderer.render(prepared, { format })
     // Always slice to create a standard ArrayBuffer — native addon buffers
     // use external memory that can't be transferred via postMessage

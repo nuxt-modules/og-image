@@ -208,18 +208,22 @@ async function createTakumiScene(event: OgImageRenderEventContext, { evenDimensi
     height,
     signal,
     renderTimeout,
-    prepare(timeMs: number | undefined) {
-      // A font that failed on an earlier frame stays out. The worker binding loads fonts during render,
-      // where the catch below never sees the failure.
-      fontLoaders = fontLoaders.filter(loader => !failedFontKeys.has(loader.key))
-      // A font that fails to load rejects prepare(), so render without it instead.
-      return prepareWith(fontLoaders, timeMs).catch((err) => {
-        if (failedFontKeys.size === 0) {
-          throw err
-        }
+    async prepare(timeMs: number | undefined) {
+      // Worker font reads happen during render. Exclude failures from previous frames too.
+      if (failedFontKeys.size)
         fontLoaders = fontLoaders.filter(loader => !failedFontKeys.has(loader.key))
-        return prepareWith(fontLoaders, timeMs)
-      })
+      // Concurrent reads can reject at different times. Every retry must drop a failed font.
+      while (true) {
+        try {
+          return await prepareWith(fontLoaders, timeMs)
+        }
+        catch (err) {
+          const remaining = fontLoaders.filter(loader => !failedFontKeys.has(loader.key))
+          if (remaining.length === fontLoaders.length)
+            throw err
+          fontLoaders = remaining
+        }
+      }
     },
     /** Start from a fresh Renderer after a failure, so a trapped WASM instance is not reused. */
     discardRenderer() {
