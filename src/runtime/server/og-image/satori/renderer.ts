@@ -120,6 +120,7 @@ export async function createSvg(event: OgImageRenderEventContext): Promise<{ svg
 }
 
 async function createPng(event: OgImageRenderEventContext) {
+  event.signal?.throwIfAborted()
   const { resvgOptions } = useOgImageRuntimeConfig()
   const { svg } = await createSvg(event)
   if (!svg)
@@ -127,8 +128,9 @@ async function createPng(event: OgImageRenderEventContext) {
   const options = defu(event.options.resvg, resvgOptions)
   const Resvg = await getResvg()
   return event.timings.measure('render-resvg', () => {
+    event.signal?.throwIfAborted()
     const resvg = new Resvg(svg, options)
-    const pngData = resvg.render()
+    const pngData = resvg.render(event.signal)
     const png = pngData.asPng()
     // Free WASM resources when using @resvg/resvg-wasm (no-op for native binding)
     if (typeof (pngData as any).free === 'function')

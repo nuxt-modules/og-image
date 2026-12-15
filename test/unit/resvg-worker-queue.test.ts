@@ -13,17 +13,32 @@ function svgRect(label: number) {
 
 async function render(svg: string): Promise<Buffer> {
   const { Resvg } = ResvgBinding
-  const instance = new Resvg(svg) as any
+  const instance = new Resvg(svg)
   return await instance.render().asPng()
 }
 
 async function renderWithOptions(svg: string, options: Record<string, unknown>): Promise<Buffer> {
   const { Resvg } = ResvgBinding
-  const instance = new Resvg(svg, options as any) as any
+  const instance = new Resvg(svg, options)
   return await instance.render().asPng()
 }
 
 describe('resvg node-dev worker binding', () => {
+  it.each(['active', 'queued'])('cancels the %s PNG and renders the next image', async (state) => {
+    const controller = new AbortController()
+    const reason = new Error('request expired')
+    const first = state === 'queued' ? render(svgRect(1)) : undefined
+    const instance = new ResvgBinding.Resvg(svgRect(2))
+    const pending = instance.render(controller.signal).asPng()
+    const next = render(svgRect(3))
+    controller.abort(reason)
+
+    await expect(pending).rejects.toBe(reason)
+    if (first)
+      expect((await first).subarray(0, 8)).toEqual(PNG_MAGIC)
+    expect((await next).subarray(0, 8)).toEqual(PNG_MAGIC)
+  })
+
   it('drains a deep queue of concurrent renders', async () => {
     const results = await Promise.all(
       Array.from({ length: 24 }, (_, i) => render(svgRect(i))),
