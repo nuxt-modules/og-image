@@ -8,6 +8,7 @@ export default defineConfig({
   },
   plugins: [
     builder({
+      declarations: { engine: 'typescript7' },
       entries: [
         './src/content',
         './src/content-valibot',

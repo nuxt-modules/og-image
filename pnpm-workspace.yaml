@@ -36,6 +36,10 @@ overrides:
   vitest-environment-nuxt: 2.0.0
   vue: ^3.5.47
 
+patchedDependencies:
+  # Adapt Module Builder's native compiler calls to the TypeScript 7.1 RC API.
+  '@nuxt/module-builder@2.0.0-alpha.2': patches/@nuxt__module-builder@2.0.0-alpha.2.patch
+
 allowBuilds:
   '@firebase/util': false
   '@parcel/watcher': true
@@ -90,6 +94,7 @@ catalog:
   '@takumi-rs/core': ^2.23.2
   '@takumi-rs/helpers': ^2.23.2
   '@takumi-rs/wasm': ^2.23.2
+  '@typescript/typescript7': npm:typescript@7.1.1-rc
   '@unocss/config': ^66.14.0
   '@unocss/core': ^66.14.0
   '@unocss/nuxt': ^66.14.0
@@ -148,6 +153,7 @@ catalog:
   tailwindcss: ^4.3.5
   tinyexec: ^1.5.1
   tsdown: ^0.23.10
+  # Vue's type checker, ESLint, and the transpileModule test use the TypeScript 6 API.
   typescript: 6.0.3
   ufo: ^1.6.4
   ultrahtml: ^1.7.0
