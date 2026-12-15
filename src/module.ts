@@ -525,6 +525,15 @@ export default defineNuxtModule<ModuleOptions>({
     // The asset transform declares them as watch files of each OG component.
     const cssDependencies = new Set<string>()
 
+    async function resolveCssEntry(cssPath: string) {
+      // Leave Nitro's temporary template context before restoring Nuxt's context.
+      await Promise.resolve()
+      return nuxt.runWithContext(() => resolver.resolvePath(cssPath)).catch(() => {
+        // Unresolvable entries are skipped while scanning the remaining stylesheets.
+        return null
+      })
+    }
+
     // UnoCSS provider setup
     if (cssFramework === 'unocss') {
       logger.debug('UnoCSS detected, using UnoCSS provider for OG image styling')
@@ -562,10 +571,7 @@ export default defineNuxtModule<ModuleOptions>({
             const cssPath = typeof cssEntry === 'string' ? cssEntry : cssEntry?.src
             if (!cssPath || !cssPath.endsWith('.css'))
               continue
-            const resolved = await resolver.resolvePath(cssPath).catch(() => {
-              // Unresolvable CSS entries are skipped while scanning later entries.
-              return null
-            })
+            const resolved = await resolveCssEntry(cssPath)
             if (!resolved || !existsSync(resolved))
               continue
             cssDependencies.add(resolved)
@@ -627,7 +633,7 @@ export default defineNuxtModule<ModuleOptions>({
     async function loadNuxtUiColors(): Promise<Record<string, string> | undefined> {
       if (cachedNuxtUiColors)
         return cachedNuxtUiColors
-      if (!hasNuxtModule('@nuxt/ui'))
+      if (!hasNuxtModule('@nuxt/ui', nuxt))
         return undefined
       // Start with Nuxt UI's resolved defaults from .nuxt/app.config.mjs (inlineConfig).
       // This has the fully resolved colors after Nuxt UI's pick() logic.
@@ -682,10 +688,7 @@ export default defineNuxtModule<ModuleOptions>({
             const cssPath = typeof cssEntry === 'string' ? cssEntry : cssEntry?.src
             if (!cssPath || !cssPath.endsWith('.css'))
               continue
-            const resolved = await resolver.resolvePath(cssPath).catch(() => {
-              // Unresolvable CSS entries are skipped while scanning later entries.
-              return null
-            })
+            const resolved = await resolveCssEntry(cssPath)
             if (!resolved || !existsSync(resolved))
               continue
             const content = await readFile(resolved, 'utf-8')
