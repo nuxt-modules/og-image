@@ -1,5 +1,5 @@
 diff --git a/dist/prepare-DIPrJyql.mjs b/dist/prepare-DIPrJyql.mjs
-index ecdedbba77bd172a57d71a141aeec549628699da..b55cefe58b368b92eeb2698bc917cbfce0a6180f 100644
+index ecdedbba77bd172a57d71a141aeec549628699da..814e5c0148c91f4863070c804dc68a89e1114244 100644
 --- a/dist/prepare-DIPrJyql.mjs
 +++ b/dist/prepare-DIPrJyql.mjs
 @@ -14,6 +14,10 @@ import { createFilesMatcher, parseTsconfig } from "get-tsconfig";
@@ -22,12 +22,3 @@ index ecdedbba77bd172a57d71a141aeec549628699da..b55cefe58b368b92eeb2698bc917cbfc
  	} catch (error) {
  		throw new NativeEngineError(engine, "platform", `\`${packageName}@${version}\` has no binary for ${process.platform}-${process.arch} (${(error instanceof Error ? error.message : String(error)).split("\n")[0]})`, { cause: error });
  	}
-@@ -1624,7 +1628,7 @@ async function createNativeEngine(cwd, engine) {
- 			}) : (() => {
- 				const create = () => client.createSnapshot({ createPrograms: [{
- 					rootFiles: rootNames,
--					compilerOptions: options
-+					options
- 				}] });
- 				return create().then((snapshot) => ({
- 					snapshot,
