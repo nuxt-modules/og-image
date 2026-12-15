@@ -28,7 +28,7 @@ function findStorageMount(mounts: NitroConfig['storage'], prefix: string): Stora
 }
 
 /** Keep the default image cache bounded without changing other Nitro caches. */
-export function configureRuntimeCacheStorage(config: Pick<ModuleOptions, 'runtimeCacheStorage'>, nitro: CacheNitroConfig, nitroVersion: 2 | 3): StorageMount | undefined {
+export function configureRuntimeCacheStorage(config: Pick<ModuleOptions, 'runtimeCacheStorage'>, nitro: CacheNitroConfig, nitroVersion: 2 | 3, defaultDriver = 'lru-cache'): StorageMount | undefined {
   const storageKey = nitroVersion === 3 ? 'kv' : 'storage'
   if (typeof config.runtimeCacheStorage === 'object') {
     nitro[storageKey] ||= {}
@@ -47,7 +47,7 @@ export function configureRuntimeCacheStorage(config: Pick<ModuleOptions, 'runtim
 
   nitro[storageKey] ||= {}
   nitro[storageKey][DEFAULT_CACHE_MOUNT] = {
-    driver: 'lru-cache',
+    driver: defaultDriver,
     max: 0,
     maxSize: 64 * 1024 * 1024,
   }
