@@ -1,7 +1,7 @@
 import type { OgImageRenderEventContext } from '../../types'
 import { fnv1a64Base36 } from 'fnv1a-64'
 import { withTrailingSlash } from 'ufo'
-import { prefixStorage } from 'unstorage'
+import { joinKeys, prefixStorage } from 'unstorage'
 import { handleCacheHeaders, setHeader, setHeaders } from '#nuxtseo/h3'
 import { useStorage } from '#nuxtseo/nitro'
 import { logger } from '../../logger'
@@ -45,9 +45,10 @@ export async function useOgImageBufferCache(ctx: OgImageRenderEventContext, opti
   let cachedItem: BufferSource | false = false
   let cacheExpiresAt = 0
   if (enabled && cache && storage) {
-    const { driver } = storage.getMount(`${baseCacheKey}/${key}`)
-    // Some drivers return stale values or suppress errors when reading a key.
-    const canReadDirectly = directReadDrivers.has(driver.name || '') || (driver.name === 'lru-cache' && !driver.options?.allowStale)
+    const itemKey = joinKeys(`${baseCacheKey}`, key)
+    const mount = storage.getMount(itemKey)
+    // getMount adds a separator, so a mount at the exact item key may serve only its children.
+    const canReadDirectly = mount.base !== `${itemKey}:` && directReadDrivers.has(mount.driver.name || '')
     const entry = await (async () => {
       if (canReadDirectly || await cache.hasItem(key))
         return cache.getItem(key)
