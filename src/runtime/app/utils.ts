@@ -94,10 +94,10 @@ export function setHeadOgImagePrebuilt(input: OgImagePrebuilt) {
   const url = input.url
   if (!url)
     return
-  const { includeTwitter } = useOgImageRuntimeConfig()
+  const ogImageConfig = useOgImageRuntimeConfig()
   const urlValue = toValue(url)
   const absoluteUrl = /^https?:\/\//.test(urlValue) ? urlValue : toValue(withSiteUrl(urlValue, { withBase: true, canonical: !import.meta.dev }))
-  const meta = generateMeta(absoluteUrl, input, { includeTwitter })
+  const meta = generateMeta(absoluteUrl, input, ogImageConfig)
   useState<Record<string, ResolvableMeta[]>>('og-image:meta', () => ({})).value[input.key || 'og'] = resolveUnrefHeadInput(meta)
   useHead({ meta })
 }
@@ -202,7 +202,7 @@ export function createOgImageMeta(src: string, input: OgImageOptions | OgImagePr
               prerenderPaths.set(`${ogKey}:video`, toVideoUrl(prerenderPath))
           }
         }
-        const meta = generateMeta(toValue(resolveImageUrl(finalUrl)), videoAvailable ? opts : withoutVideo(opts), { includeTwitter: ogImageConfig.includeTwitter })
+        const meta = generateMeta(toValue(resolveImageUrl(finalUrl)), videoAvailable ? opts : withoutVideo(opts), ogImageConfig)
         hydrationMeta.value[opts.key || 'og'] = resolveUnrefHeadInput(meta)
         return meta
       })

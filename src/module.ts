@@ -20,7 +20,7 @@ import * as fs from 'node:fs'
 import { existsSync } from 'node:fs'
 import { mkdir, readFile, rename, stat, writeFile } from 'node:fs/promises'
 import { fileURLToPath, pathToFileURL } from 'node:url'
-import { addComponentsDir, addImports, addNitroPlugin, addPlugin, addServerHandler, addServerImports, addTemplate, addVitePlugin, createResolver, defineNuxtModule, getLayerDirectories, getNuxtModuleVersion, hasNuxtModule, hasNuxtModuleCompatibility, updateTemplates } from '@nuxt/kit'
+import { addComponentsDir, addImports, addNitroPlugin, addPlugin, addServerHandler, addServerImports, addTemplate, addVitePlugin, createResolver, defineNuxtModule, getLayerDirectories, getNuxtModuleVersion, getNuxtVersion, hasNuxtModule, hasNuxtModuleCompatibility, updateTemplates } from '@nuxt/kit'
 import { defu } from 'defu'
 import { fnv1a64Base36 } from 'fnv1a-64'
 import { findPackageJSON, setupNitroRuntimeCompatibility, setupRuntimeAliases } from 'nuxtseo-shared/kit'
@@ -201,10 +201,10 @@ export interface ModuleOptions {
    * Include Twitter card meta tags (`twitter:card`, `twitter:image`, etc)
    * alongside the Open Graph image tags.
    *
-   * Set to `false` to only emit `og:image` tags. When unset, the module respects
-   * `seo.automaticTwitterTags` (nuxt-seo-kit) before defaulting to `true`.
-   *
-   * @default true
+   * Set to `false` to only emit `og:image` tags. When unset, the module uses
+   * `seo.automaticTwitterTags` (nuxt-seo-kit) if configured.
+   * On Nuxt 4, Twitter tags are enabled by default. On Nuxt 5, the default
+   * emits Twitter tags only for images with `key: 'twitter'`.
    */
   includeTwitter?: boolean
   /**
@@ -1867,11 +1867,8 @@ export const staticFontCacheDir = ${JSON.stringify(getStaticFontCacheDir(nuxt.op
         colorPreference = colorModeOptions.fallback
       if (!colorPreference || colorPreference === 'system')
         colorPreference = 'light'
-      // Precedence: explicit `ogImage.includeTwitter`, then `seo.automaticTwitterTags`
-      // (nuxt-seo-kit), then `true` to preserve the historic behavior.
-      const includeTwitter = config.includeTwitter
+      let includeTwitter = config.includeTwitter
         ?? (nuxt.options as { seo?: { automaticTwitterTags?: boolean } }).seo?.automaticTwitterTags
-        ?? true
       const runtimeConfig = {
         version,
         // binding options
@@ -1881,7 +1878,16 @@ export const staticFontCacheDir = ${JSON.stringify(getStaticFontCacheDir(nuxt.op
         publicStoragePath: `root${publicDirAbs.replace(nuxt.options.rootDir, '').replaceAll('/', ':')}`,
         defaults: config.defaults,
         debug: config.debug,
-        includeTwitter,
+        get includeTwitter() {
+          return includeTwitter ?? true
+        },
+        // A hook can opt in even when it writes the boolean already returned by the getter.
+        set includeTwitter(value: boolean) {
+          includeTwitter = value
+          this.includeTwitterOnOgKey = value
+        },
+        // Nuxt 5's Unhead validator warns about Twitter tags.
+        includeTwitterOnOgKey: includeTwitter !== undefined || Number.parseInt(getNuxtVersion(nuxt), 10) < 5,
         // avoid adding credentials
         baseCacheKey,
         buildCacheDir,
@@ -1917,7 +1923,13 @@ export const staticFontCacheDir = ${JSON.stringify(getStaticFontCacheDir(nuxt.op
         runtimeConfig.rootDir = nuxt.options.rootDir
         runtimeConfig.communityTemplatesDir = resolve('./runtime/app/components/Templates/Community')
       }
-      nuxt.hooks.callHook('nuxt-og-image:runtime-config', runtimeConfig)
+      await nuxt.hooks.callHook('nuxt-og-image:runtime-config', runtimeConfig)
+      Object.defineProperty(runtimeConfig, 'includeTwitter', {
+        value: runtimeConfig.includeTwitter,
+        writable: true,
+        enumerable: true,
+        configurable: true,
+      })
       // @ts-expect-error untyped
       nuxt.options.runtimeConfig['nuxt-og-image'] = runtimeConfig
 
@@ -1935,6 +1947,7 @@ export const staticFontCacheDir = ${JSON.stringify(getStaticFontCacheDir(nuxt.op
         'nuxt-og-image': {
           defaults: runtimeConfig.defaults,
           includeTwitter: runtimeConfig.includeTwitter,
+          includeTwitterOnOgKey: runtimeConfig.includeTwitterOnOgKey,
           browserEnabled: runtimeConfig.browserEnabled,
           hasServerRuntime: !(nuxt.options as any)._generate && !nuxt.options.nitro?.static,
         },
@@ -1953,11 +1966,10 @@ export const staticFontCacheDir = ${JSON.stringify(getStaticFontCacheDir(nuxt.op
         nitro.options.runtimeConfig?.['nuxt-og-image'],
         nitro.options._config?.runtimeConfig?.['nuxt-og-image'],
       ])
-      const pub = (nuxt.options.runtimeConfig.public['nuxt-og-image'] as { defaults?: any, includeTwitter?: boolean, hasServerRuntime?: boolean }) || {}
       nuxt.options.runtimeConfig.public = {
         ...nuxt.options.runtimeConfig.public,
         'nuxt-og-image': {
-          ...pub,
+          ...nuxt.options.runtimeConfig.public['nuxt-og-image'],
           hasServerRuntime: !nitro.options.static && !(nuxt.options as any)._generate,
         },
       } as any

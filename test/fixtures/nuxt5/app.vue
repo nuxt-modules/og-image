@@ -12,6 +12,9 @@ useSeoMeta({
 defineOgImage(useRoute().query.renderer === 'satori' ? 'DefaultSatori' : 'DefaultTakumi', {
   title: 'Nuxt 5 runtime compatibility',
 })
+
+if (useRoute().query.card === 'twitter')
+  defineOgImage('DefaultTakumi', { title: 'Twitter preview' }, { key: 'twitter' })
 </script>
 
 <template>

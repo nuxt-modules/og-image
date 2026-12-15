@@ -49,16 +49,7 @@ async function run(command, args, env = {}) {
   return output
 }
 
-async function main() {
-  for (const objectCache of ['0', '1']) {
-    const prepareOutput = await run('nuxt', ['prepare', 'no-renderer'], { NUXT_TEST_CACHE_OBJECT: objectCache })
-    assert.doesNotMatch(prepareOutput, /"storage" option is deprecated/, 'Nuxt 5 prepare without renderers used deprecated storage configuration')
-  }
-  const buildOutput = await run('nuxt', ['build'])
-  assert.doesNotMatch(buildOutput, /"storage" option is deprecated/, 'Nuxt 5 build used deprecated storage configuration')
-  assert.doesNotMatch(buildOutput, /\[UNRESOLVED_IMPORT\]|Could not resolve ['"](?:nitropack\/runtime|h3)['"]/, 'Nuxt 5 build emitted a legacy Nitro import warning')
-  assert.doesNotMatch(buildOutput, /NUXT_B7023.*static-fonts/, 'Nuxt 5 build lost the OG image font asset directory')
-
+async function withServer(check) {
   const portServer = createServer()
   portServer.listen(0, '127.0.0.1')
   await once(portServer, 'listening')
@@ -67,10 +58,6 @@ async function main() {
   await once(portServer, 'close')
 
   const origin = `http://127.0.0.1:${port}`
-  const nitroManifest = JSON.parse(await readFile(new URL('.output/nitro.json', import.meta.url), 'utf8'))
-  const moduleManifest = JSON.parse(await readFile(new URL('node_modules/nuxt-og-image/package.json', import.meta.url), 'utf8'))
-  assert.match(nitroManifest.versions.nitro, /^3\./)
-
   const server = spawn(process.execPath, ['.output/server/index.mjs'], {
     cwd: import.meta.dirname,
     env: {
@@ -102,6 +89,30 @@ async function main() {
 
   try {
     const response = await waitForServer()
+    await check(origin, response)
+  }
+  finally {
+    server.kill()
+    if (server.exitCode === null)
+      await once(server, 'exit')
+  }
+}
+
+async function main() {
+  for (const objectCache of ['0', '1']) {
+    const prepareOutput = await run('nuxt', ['prepare', 'no-renderer'], { NUXT_TEST_CACHE_OBJECT: objectCache })
+    assert.doesNotMatch(prepareOutput, /"storage" option is deprecated/, 'Nuxt 5 prepare without renderers used deprecated storage configuration')
+  }
+  const buildOutput = await run('nuxt', ['build'])
+  assert.doesNotMatch(buildOutput, /"storage" option is deprecated/, 'Nuxt 5 build used deprecated storage configuration')
+  assert.doesNotMatch(buildOutput, /\[UNRESOLVED_IMPORT\]|Could not resolve ['"](?:nitropack\/runtime|h3)['"]/, 'Nuxt 5 build emitted a legacy Nitro import warning')
+  assert.doesNotMatch(buildOutput, /NUXT_B7023.*static-fonts/, 'Nuxt 5 build lost the OG image font asset directory')
+
+  const nitroManifest = JSON.parse(await readFile(new URL('.output/nitro.json', import.meta.url), 'utf8'))
+  const moduleManifest = JSON.parse(await readFile(new URL('node_modules/nuxt-og-image/package.json', import.meta.url), 'utf8'))
+  assert.match(nitroManifest.versions.nitro, /^3\./)
+
+  await withServer(async (origin, response) => {
     await assertRouteRules(origin)
     const aliasBody = await (await fetch(`${origin}/api/runtime-alias?ignored=one`)).json()
     assert.match(aliasBody.url, /^https:\/\/og-image\.example\.com\//)
@@ -116,6 +127,16 @@ async function main() {
     const html = await pageResponse.text()
     const imageUrl = html.match(/<meta[^>]+property="og:image"[^>]+content="([^"]+)"/)?.[1]
     assert.ok(imageUrl, 'Rendered page is missing its og:image meta tag')
+    assert.doesNotMatch(html, /<meta[^>]+name="twitter:/, 'Nuxt 5 emitted Twitter tags for the default OG image')
+
+    const twitterPage = await fetch(`${origin}/?card=twitter`)
+    assert.equal(twitterPage.status, 200)
+    const twitterHtml = await twitterPage.text()
+    const twitterImageUrl = twitterHtml.match(/<meta[^>]+name="twitter:image"[^>]+content="([^"]+)"/)?.[1]
+    const twitterPageOgImageUrl = twitterHtml.match(/<meta[^>]+property="og:image"[^>]+content="([^"]+)"/)?.[1]
+    assert.ok(twitterImageUrl, 'A Twitter image key should render its Twitter image tag')
+    assert.ok(twitterPageOgImageUrl, 'A Twitter image key should keep the Open Graph image')
+    assert.notEqual(twitterImageUrl, twitterPageOgImageUrl)
 
     const parsedImageUrl = new URL(imageUrl)
     const resolverResponse = await fetch(`${origin}/_og/r/`, {
@@ -167,11 +188,18 @@ async function main() {
     const satoriImage = PNG.sync.read(Buffer.from(await satoriResponse.arrayBuffer()))
     assert.equal(satoriImage.width, 1200)
     assert.equal(satoriImage.height, 600)
-  }
-  finally {
-    server.kill()
-    if (server.exitCode === null)
-      await once(server, 'exit')
+  })
+
+  for (const includeTwitter of [true, false]) {
+    await run('nuxt', ['build'], { NUXT_TEST_TWITTER_HOOK: String(includeTwitter) })
+    await withServer(async (origin) => {
+      const path = includeTwitter ? '/' : '/?card=twitter'
+      const page = await fetch(new URL(path, origin))
+      assert.equal(page.status, 200)
+      const html = await page.text()
+      assert.match(html, /<meta[^>]+property="og:image"/)
+      assert.equal(/<meta[^>]+name="twitter:image"/.test(html), includeTwitter, `The runtime config hook should honor includeTwitter = ${includeTwitter}`)
+    })
   }
 }
 

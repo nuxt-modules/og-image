@@ -25,18 +25,20 @@ export function withoutVideo<T extends object>(options: T): T {
 
 export interface GenerateMetaOptions {
   /**
-   * Emit Twitter card meta tags (`twitter:card`, `twitter:image`, etc) alongside
-   * the Open Graph image tags.
+   * Emit Twitter card meta tags (`twitter:card`, `twitter:image`, etc).
    *
    * @default true
    */
   includeTwitter?: boolean
+  /** Also emit Twitter tags for the default OG image when Twitter tags are enabled. */
+  includeTwitterOnOgKey?: boolean
 }
 
 export function generateMeta(url: OgImagePrebuilt['url'] | string, resolvedOptions: OgImageOptions | OgImagePrebuilt, metaOptions: GenerateMetaOptions = {}): ResolvableMeta[] {
   const key = resolvedOptions.key || 'og'
   const isTwitterOnly = key === 'twitter'
-  const includeTwitter = (key === 'og' || key === 'twitter') && metaOptions.includeTwitter !== false
+  const includeTwitter = metaOptions.includeTwitter !== false
+    && (isTwitterOnly || (key === 'og' && metaOptions.includeTwitterOnOgKey !== false))
 
   const meta: ResolvableMeta[] = []
 
