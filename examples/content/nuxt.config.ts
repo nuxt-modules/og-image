@@ -3,6 +3,10 @@ import tailwindcss from '@tailwindcss/vite'
 export default defineNuxtConfig({
   modules: ['nuxt-og-image', '@nuxt/fonts', '@nuxt/content'],
 
+  content: {
+    experimental: { sqliteConnector: 'native' },
+  },
+
   css: ['~/assets/css/main.css'],
 
   imports: {

@@ -15,7 +15,7 @@
     "nuxt": "^4.7.1",
     "nuxt-og-image": "latest",
     "nuxt-site-config": "^5.2.0",
-    "satori": "^0.65.0",
+    "satori": "^0.64.3",
     "tailwindcss": "^4.3.5",
     "vue": "^3.5.47"
   }
