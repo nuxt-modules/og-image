@@ -2,6 +2,7 @@ import type { Resolver } from '@nuxt/kit'
 import type { NitroConfig } from 'nitropack/config'
 import type { RendererType } from '../../src/runtime/types'
 import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
+import { registerHooks } from 'node:module'
 import { tmpdir } from 'node:os'
 import { basename, join } from 'node:path'
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
@@ -41,8 +42,8 @@ async function createSatoriInstall(manifest: Record<string, unknown>, options: {
   return { harfbuzzDir, resolve }
 }
 
-async function apply(resolve: Resolver) {
-  const config: NitroConfig = { alias: {}, virtual: {} }
+async function apply(resolve: Resolver, cloudflare?: NitroConfig['cloudflare']) {
+  const config: NitroConfig = { alias: {}, virtual: {}, cloudflare }
   await applyNitroPresetCompatibility(config, {
     resolve,
     detectedRenderers: new Set<RendererType>(['satori']),
@@ -61,6 +62,52 @@ afterEach(() => {
 
 afterAll(async () => {
   await rm(root, { recursive: true, force: true })
+})
+
+it.each([
+  ['vercel-edge', undefined],
+  ['cloudflare-module', { nodeCompat: false, deployConfig: false }],
+] satisfies [string, NitroConfig['cloudflare']][])('isolates Satori debug contexts on %s without process.getBuiltinModule', async (preset, cloudflare) => {
+  state.preset = preset
+  const { resolve } = await createSatoriInstall({ version: '0.65.0' })
+  const config = await apply(resolve, cloudflare)
+  const code = config.virtual?.['#og-image/bindings/async-context']
+  vi.spyOn(process, 'getBuiltinModule').mockReturnValue(undefined)
+  try {
+    const { default: getAsyncLocalStorage } = await import(`data:text/javascript,${encodeURIComponent(String(code))}`)
+    const AsyncLocalStorage = await getAsyncLocalStorage()
+    const context = new AsyncLocalStorage()
+    const results = await Promise.all(['first', 'second'].map(name => context.run(name, async () => {
+      await Promise.resolve()
+      return context.getStore()
+    })))
+    expect(results).toEqual(['first', 'second'])
+  }
+  finally {
+    vi.restoreAllMocks()
+  }
+})
+
+it('starts without async context when Wrangler ignores inline flags', async () => {
+  state.preset = 'cloudflare-module'
+  const { resolve } = await createSatoriInstall({ version: '0.65.0' })
+  const config = await apply(resolve, { deployConfig: false, wrangler: { compatibility_flags: ['nodejs_als'] } })
+  const code = config.virtual?.['#og-image/bindings/async-context']
+  const url = `data:text/javascript,${encodeURIComponent(String(code))}#without-als`
+  const hooks = registerHooks({
+    resolve(id, context, next) {
+      if (context.parentURL === url && id === 'node:async_hooks')
+        throw new Error('No such module "node:async_hooks".')
+      return next(id, context)
+    },
+  })
+  try {
+    const binding = await import(url)
+    expect(await binding.default()).toBeUndefined()
+  }
+  finally {
+    hooks.deregister()
+  }
 })
 
 describe('satori HarfBuzz compatibility', () => {

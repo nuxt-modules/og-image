@@ -1,15 +1,28 @@
 import type { NitroConfig } from 'nitropack'
 import { describe, expect, it } from 'vitest'
 import { configureRuntimeCacheStorage, resolveRuntimeCacheDriver } from '../../src/build/runtime-cache'
+import lruCacheDriver from '../../src/runtime/server/og-image/cache/lru-driver'
 
 type CacheConfig = NitroConfig & { kv?: NitroConfig['storage'] }
 
 describe('runtime cache mounts', () => {
+  it('evicts the least recently used entry when the bundled driver reaches its byte limit', () => {
+    const cache = lruCacheDriver({ max: 0, maxSize: 12 })
+    const image = new Uint8Array([1, 2, 3])
+
+    cache.setItem('first', 'value')
+    cache.setItemRaw('next', image)
+
+    expect(cache.getItem('first')).toBeNull()
+    expect(cache.getItemRaw('next')).toEqual(image)
+  })
+
   it.each([2, 3] as const)('bounds the default cache on Nitro %s', (version) => {
     const nitro: CacheConfig = {}
-    const storage = configureRuntimeCacheStorage({ runtimeCacheStorage: true }, nitro, version)
+    const driver = version === 3 ? '/module/lru-cache-driver.js' : 'lru-cache'
+    const storage = configureRuntimeCacheStorage({ runtimeCacheStorage: true }, nitro, version, driver)
 
-    expect(storage).toEqual({ driver: 'lru-cache', max: 0, maxSize: 64 * 1024 * 1024 })
+    expect(storage).toEqual({ driver, max: 0, maxSize: 64 * 1024 * 1024 })
     expect(version === 3 ? nitro.kv?.['cache/nuxt-og-image'] : nitro.storage?.['cache/nuxt-og-image']).toBe(storage)
     expect(version === 3 ? nitro.storage : nitro.kv).toBeUndefined()
   })
