@@ -43,8 +43,8 @@ const workerQueue = createWorkerQueue<RenderMessage, RenderResponse>({
   label: 'resvg',
 })
 
-function renderPng(svg: string, options?: ResvgRenderOptions): Promise<Buffer> {
-  return workerQueue.enqueue(({ id }) => ({ id, svg, options })).then((result) => {
+function renderPng(svg: string, options?: ResvgRenderOptions, signal?: AbortSignal): Promise<Buffer> {
+  return workerQueue.enqueue(({ id }) => ({ id, svg, options }), signal).then((result) => {
     if (result._tag === 'failure')
       throw new Error(result.error)
     return Buffer.from(result.png)
@@ -80,10 +80,10 @@ class ResvgWorkerProxy {
       : { ...options, font: { ...options?.font, loadSystemFonts: false } }
   }
 
-  render() {
+  render(signal?: AbortSignal) {
     // Start rendering lazily
     if (!this.pngPromise)
-      this.pngPromise = renderPng(this.svg, this.options)
+      this.pngPromise = renderPng(this.svg, this.options, signal)
 
     return {
       asPng: () => this.pngPromise!,
@@ -93,5 +93,5 @@ class ResvgWorkerProxy {
 
 export default {
   initWasmPromise: Promise.resolve(),
-  Resvg: ResvgWorkerProxy as unknown as typeof import('@resvg/resvg-wasm').Resvg,
+  Resvg: ResvgWorkerProxy,
 }
