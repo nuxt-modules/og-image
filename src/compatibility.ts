@@ -223,38 +223,46 @@ export async function applyNitroPresetCompatibility(nitroConfig: NitroConfig, op
     const satoriPackage = await readPackageManifest(`${satoriPkgDir}/package.json`)
     if (!isSupportedSatoriVersion(satoriPackage.version))
       throw new Error(`[Nuxt OG Image] Satori ${satoriPackage.version} is not supported. Satori ${MIN_SATORI_VERSION} or later is required. Run: npm install satori@latest`)
-    const harfbuzzWasmPath = resolveModulePath('harfbuzzjs/hb.wasm', { from: `${satoriPkgDir}/package.json` })
-    // Replace bundled HarfBuzz with the loader for this runtime.
-    if (resolvedCompatibility.satori === 'wasm' || target.replace(RE_LEGACY_SUFFIX, '') === 'netlify-edge') {
-      const harfbuzzDir = harfbuzzWasmPath.slice(0, -'hb.wasm'.length)
-      nitroConfig.virtual!['#og-image/harfbuzz-callbacks'] = resolvedCompatibility.satori === 'wasm'
-        ? await prepareHarfBuzzCallbacks(`${harfbuzzDir}hbjs.js`, join(useNuxt().options.buildDir, 'cache/og-image/harfbuzz'))
-        : 'export default undefined'
-      Object.assign(nitroConfig.alias, {
-        'harfbuzzjs': await resolve.resolvePath('./runtime/server/og-image/bindings/satori/harfbuzz'),
-        '#og-image/harfbuzz-factory': `${harfbuzzDir}hb.js`,
-        '#og-image/harfbuzz-adapter': `${harfbuzzDir}hbjs.js`,
-      })
-      if (resolvedCompatibility.satori === 'wasm') {
-        nitroConfig.alias['#og-image/harfbuzz-wasm'] = `${harfbuzzWasmPath}?module`
+    // Satori 0.65 shapes text inside layout.wasm and no longer depends on harfbuzzjs.
+    const needsHarfBuzz = !!satoriPackage.dependencies?.harfbuzzjs
+    const harfbuzzWasmPath = needsHarfBuzz
+      ? resolveModulePath('harfbuzzjs/hb.wasm', { from: `${satoriPkgDir}/package.json`, try: true })
+      : undefined
+    if (needsHarfBuzz && !harfbuzzWasmPath)
+      throw new Error(`[Nuxt OG Image] Satori ${satoriPackage.version} depends on harfbuzzjs, but harfbuzzjs/hb.wasm could not be resolved from ${satoriPkgDir}. Run: npm install`)
+    if (harfbuzzWasmPath) {
+      // Replace bundled HarfBuzz with the loader for this runtime.
+      if (resolvedCompatibility.satori === 'wasm' || target.replace(RE_LEGACY_SUFFIX, '') === 'netlify-edge') {
+        const harfbuzzDir = harfbuzzWasmPath.slice(0, -'hb.wasm'.length)
+        nitroConfig.virtual!['#og-image/harfbuzz-callbacks'] = resolvedCompatibility.satori === 'wasm'
+          ? await prepareHarfBuzzCallbacks(`${harfbuzzDir}hbjs.js`, join(useNuxt().options.buildDir, 'cache/og-image/harfbuzz'))
+          : 'export default undefined'
+        Object.assign(nitroConfig.alias, {
+          'harfbuzzjs': await resolve.resolvePath('./runtime/server/og-image/bindings/satori/harfbuzz'),
+          '#og-image/harfbuzz-factory': `${harfbuzzDir}hb.js`,
+          '#og-image/harfbuzz-adapter': `${harfbuzzDir}hbjs.js`,
+        })
+        if (resolvedCompatibility.satori === 'wasm') {
+          nitroConfig.alias['#og-image/harfbuzz-wasm'] = `${harfbuzzWasmPath}?module`
+        }
+        else {
+          // Netlify permits runtime compilation. Decode and instantiate only on first use.
+          const base64 = (await readFile(harfbuzzWasmPath)).toString('base64')
+          nitroConfig.virtual!['#og-image/harfbuzz-wasm'] = `export default imports => WebAssembly.instantiate(Uint8Array.from(atob(${JSON.stringify(base64)}), c => c.charCodeAt(0)), imports)`
+        }
+      }
+      else if (Number.parseInt(getNuxtVersion(useNuxt()), 10) >= 5) {
+        // Nitro 3 bundles JS by default. Preserve HarfBuzz's CJS loader and sibling WASM file.
+        const config = nitroConfig as NitroConfig & { traceDeps?: (string | RegExp)[] }
+        config.traceDeps = [...new Set([...config.traceDeps || [], 'harfbuzzjs*'])]
       }
       else {
-        // Netlify permits runtime compilation. Decode and instantiate only on first use.
-        const base64 = (await readFile(harfbuzzWasmPath)).toString('base64')
-        nitroConfig.virtual!['#og-image/harfbuzz-wasm'] = `export default imports => WebAssembly.instantiate(Uint8Array.from(atob(${JSON.stringify(base64)}), c => c.charCodeAt(0)), imports)`
+        nitroConfig.externals = nitroConfig.externals || {}
+        nitroConfig.externals.traceInclude = [...new Set([
+          ...nitroConfig.externals.traceInclude || [],
+          harfbuzzWasmPath,
+        ])]
       }
-    }
-    else if (Number.parseInt(getNuxtVersion(useNuxt()), 10) >= 5) {
-      // Nitro 3 bundles JS by default. Preserve HarfBuzz's CJS loader and sibling WASM file.
-      const config = nitroConfig as NitroConfig & { traceDeps?: (string | RegExp)[] }
-      config.traceDeps = [...new Set([...config.traceDeps || [], 'harfbuzzjs*'])]
-    }
-    else {
-      nitroConfig.externals = nitroConfig.externals || {}
-      nitroConfig.externals.traceInclude = [...new Set([
-        ...nitroConfig.externals.traceInclude || [],
-        harfbuzzWasmPath,
-      ])]
     }
   }
   // if we're using any wasm modules we need to enable the wasm runtime
