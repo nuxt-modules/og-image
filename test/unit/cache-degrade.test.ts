@@ -1,9 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 
-// Controllable storage backing `useStorage()` so we can simulate a KV binding
-// that probes fine but fails on read (NuxtHub binding dropping mid-request).
+// Use an unavailable KV binding to exercise recovery from a failed cache read.
 const storage = {
-  hasItem: vi.fn(async () => true),
   getItem: vi.fn(async () => {
     throw new Error('KV unreachable')
   }),
@@ -34,7 +32,7 @@ function makeCtx(nitro: any = {}) {
 }
 
 describe('useOgImageBufferCache backend degradation', () => {
-  it('treats a getItem failure after a successful hasItem as degraded, not a normal miss', async () => {
+  it('disables caching for a request when the read fails', async () => {
     const warn = vi.spyOn(logger, 'warn').mockImplementation(() => {})
     const ctx = makeCtx()
 

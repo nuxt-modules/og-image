@@ -2,7 +2,6 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 // Storage backing `useStorage()` that always misses, so every render is written back.
 const storage = {
-  hasItem: vi.fn(async () => false),
   getItem: vi.fn(async () => null),
   setItem: vi.fn(async () => {}),
   removeItem: vi.fn(async () => {}),
@@ -39,7 +38,7 @@ describe('useOgImageBufferCache storage TTL', () => {
     await result.update(Buffer.from('img'))
 
     expect(result.enabled).toBe(false)
-    expect(storage.hasItem).not.toHaveBeenCalled()
+    expect(storage.getItem).not.toHaveBeenCalled()
     expect(storage.setItem).not.toHaveBeenCalled()
     expect(ctx.e._headers['X-OG-Cache']).toBe('DISABLED')
     expect(ctx.e._headers['Cache-Control']).toContain('no-store')

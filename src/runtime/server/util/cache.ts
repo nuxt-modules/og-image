@@ -43,23 +43,12 @@ export async function useOgImageBufferCache(ctx: OgImageRenderEventContext, opti
   let cachedItem: BufferSource | false = false
   let cacheExpiresAt = 0
   if (enabled && cache) {
-    const hasItem = await cache.hasItem(key).catch((e) => {
-      // Backend unreachable (e.g. NuxtHub KV binding missing during Node prerender).
-      // Degrade to no-cache for this request rather than failing the render.
+    const entry = await cache.getItem(key).catch((e) => {
+      // An unreachable backend must leave the render usable and skip cache writes.
       enabled = false
       warnCacheBackendUnreachable(ctx, options.baseCacheKey, e)
-      return false
-    })
-    // `hasItem` succeeding doesn't guarantee `getItem` will: the backend can become
-    // unreachable between the two calls, or the stored record can be unreadable.
-    // Degrade the same way rather than reporting it as an ordinary cache miss.
-    const entry = hasItem
-      ? await cache.getItem(key).catch((e) => {
-        enabled = false
-        warnCacheBackendUnreachable(ctx, options.baseCacheKey, e)
-        return null
-      }) as any
-      : null
+      return null
+    }) as any
     if (entry) {
       const { value, expiresAt, headers } = entry
       if (options.purge) {
