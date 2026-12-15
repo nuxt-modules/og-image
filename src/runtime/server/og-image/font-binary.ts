@@ -1,7 +1,7 @@
 /**
  * Font binaries as renderers receive them.
  *
- * Takumi's WASM build rejects WOFF, and one bad font fails the whole render.
+ * Older Takumi WASM releases reject WOFF, and one bad font fails the whole render.
  * The loader inflates WOFF to the TTF or OTF it wraps and rejects bytes that are no font.
  * The decoder only needs `DecompressionStream`, so it runs on Node and edge runtimes.
  */
