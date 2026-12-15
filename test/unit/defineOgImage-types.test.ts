@@ -1,6 +1,6 @@
 import type { Component, DefineComponent, MaybeRefOrGetter } from 'vue'
 import type { ExtractComponentProps, ReactiveComponentProps } from '../../src/runtime/types'
-import { execSync } from 'node:child_process'
+import { spawnSync } from 'node:child_process'
 import { existsSync, readFileSync } from 'node:fs'
 import { resolve } from 'pathe'
 import { describe, expect, expectTypeOf, it } from 'vitest'
@@ -12,9 +12,19 @@ import { describe, expect, expectTypeOf, it } from 'vitest'
 
 const FIXTURE_ROOT = resolve(__dirname, '../fixtures/basic')
 const GENERATED_DTS = resolve(FIXTURE_ROOT, '.nuxt/module/nuxt-og-image-components.d.ts')
-const TYPETEST_TSCONFIG = resolve(FIXTURE_ROOT, 'tsconfig.typetest.json')
-const TYPETEST_INVALID_TSCONFIG = resolve(FIXTURE_ROOT, 'tsconfig.typetest-invalid.json')
+const ROOT = resolve(__dirname, '../..')
+const CHECKER_ROOT = resolve(ROOT, 'tools/typecheck')
+const TYPESCRIPT_CLI = resolve(CHECKER_ROOT, 'node_modules/typescript/bin/tsc')
+const TYPETEST_TSCONFIG = resolve(CHECKER_ROOT, 'tsconfig.fixture.json')
+const TYPETEST_INVALID_TSCONFIG = resolve(CHECKER_ROOT, 'tsconfig.fixture-invalid.json')
 const fixtureReady = existsSync(GENERATED_DTS) && existsSync(TYPETEST_TSCONFIG)
+
+function checkFixture(project: string) {
+  return spawnSync(process.execPath, [TYPESCRIPT_CLI, '--noEmit', '--runExternalCode', '--project', project], {
+    cwd: ROOT,
+    encoding: 'utf-8',
+  })
+}
 
 describe.skipIf(!fixtureReady)('generated component types (basic fixture)', () => {
   const dtsContent = fixtureReady ? readFileSync(GENERATED_DTS, 'utf-8') : ''
@@ -72,37 +82,26 @@ describe.skipIf(!fixtureReady)('generated component types (basic fixture)', () =
     expect(readFileSync(tsconfig, 'utf-8')).toContain('nuxt-og-image-components.d.ts')
   })
 
-  it('type-checks valid fixture usage via vue-tsc', () => {
-    const result = execSync(
-      `pnpm vue-tsc --noEmit --project ${TYPETEST_TSCONFIG}`,
-      { encoding: 'utf-8', stdio: 'pipe', cwd: resolve(__dirname, '../..') },
-    )
-    expect(result).toBe('')
+  it('type-checks valid fixture usage with the Vue content mapper', () => {
+    const result = checkFixture(TYPETEST_TSCONFIG)
+    expect(result.status, result.stdout + result.stderr).toBe(0)
   }, 60_000)
 
-  it('rejects invalid defineOgImage calls via vue-tsc', () => {
-    let stderr = ''
-    try {
-      execSync(
-        `pnpm vue-tsc --noEmit --project ${TYPETEST_INVALID_TSCONFIG}`,
-        { encoding: 'utf-8', stdio: 'pipe', cwd: resolve(__dirname, '../..') },
-      )
-      expect.unreachable('vue-tsc should have failed')
-    }
-    catch (e: any) {
-      stderr = e.stdout || e.stderr || ''
-    }
+  it('rejects invalid defineOgImage calls with the Vue content mapper', () => {
+    const result = checkFixture(TYPETEST_INVALID_TSCONFIG)
+    const diagnostics = result.stdout + result.stderr
+    expect(result.status, diagnostics).toBe(2)
     // Invalid component name
-    expect(stderr).toContain('"DoesNotExist"')
-    expect(stderr).toContain('keyof OgImageComponents')
+    expect(diagnostics).toContain('"DoesNotExist"')
+    expect(diagnostics).toContain('keyof OgImageComponents')
     // Wrong prop type (number instead of string)
-    expect(stderr).toContain('title')
-    expect(stderr).toContain('number')
+    expect(diagnostics).toContain('title')
+    expect(diagnostics).toContain('number')
     // Invalid union value ('blue' not in 'dark' | 'light')
-    expect(stderr).toContain('"blue"')
-    expect(stderr).toContain('"light" | "dark"')
+    expect(diagnostics).toContain('"blue"')
+    expect(diagnostics).toMatch(/"dark" \| "light"|"light" \| "dark"/)
     // svg is not an og:image format
-    expect(stderr).toContain('"svg"')
+    expect(diagnostics).toContain('"svg"')
   }, 60_000)
 })
 

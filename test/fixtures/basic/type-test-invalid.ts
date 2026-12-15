@@ -1,6 +1,5 @@
 /**
- * E2E type-test file for INVALID inputs — vue-tsc should produce errors on every line marked @err.
- * The unit test runs vue-tsc and asserts that each expected error is reported.
+ * TypeScript and the Vue content mapper should report errors on every line marked @err.
  */
 import { defineOgImage } from '#imports'
 

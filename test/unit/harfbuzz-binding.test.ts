@@ -3,7 +3,7 @@ import { createRequire } from 'node:module'
 import { describe, expect, it, vi } from 'vitest'
 
 const require = createRequire(import.meta.url)
-const satoriRequire = createRequire(require.resolve('satori/package.json'))
+const satoriRequire = createRequire(require.resolve('satori-harfbuzz/package.json'))
 const createHarfBuzz = satoriRequire('harfbuzzjs/hb.js')
 const wrapHarfBuzz = satoriRequire('harfbuzzjs/hbjs.js')
 const wasmBytes = readFileSync(satoriRequire.resolve('harfbuzzjs/hb.wasm'))

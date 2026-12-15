@@ -1,6 +1,7 @@
 import type { H3Event } from '#nuxtseo/h3'
 import { appendResponseHeader, createError, getRequestHeader, getRequestHost, H3Error, sendRedirect, setHeader, setResponseStatus } from '#nuxtseo/h3'
 import { useStorage } from '#nuxtseo/nitro'
+import compatibility from '#og-image/compatibility'
 import { getSiteConfig } from '#site-config/server/composables/getSiteConfig'
 import { logger } from '../../logger'
 import { getBuildCachedImage, setBuildCachedImage } from '../og-image/cache/buildCache'
@@ -48,6 +49,13 @@ async function handleImageRequest(e: H3Event) {
 async function renderOgImage(e: H3Event, ctx: Exclude<Awaited<ReturnType<typeof resolveContext>>, H3Error>) {
   const timings = ctx.timings
 
+  // Satori encodes JPEG with sharp. Without sharp at runtime, the build warns that JPEG renders as PNG.
+  // Prerender writes a `.jpeg` file that static hosts serve as JPEG, so it keeps failing there.
+  if (!import.meta.prerender && ctx.renderer.name === 'satori' && compatibility.sharp === false && (ctx.extension === 'jpeg' || ctx.extension === 'jpg')) {
+    ctx.extension = 'png'
+    // A shared cache may hold JPEG bytes for this URL from a deployment with sharp.
+    ctx.key = `${ctx.key}:png`
+  }
   const { isDevToolsContextRequest, extension, renderer } = ctx
   const config = useOgImageRuntimeConfig(e)
   const { debug, baseCacheKey, security, publish } = config
@@ -253,12 +261,18 @@ async function renderOgImage(e: H3Event, ctx: Exclude<Awaited<ReturnType<typeof 
   }
   if (!image) {
     const timeout = security?.renderTimeout ?? 15_000
+    const controller = new AbortController()
     let timer: ReturnType<typeof setTimeout> | undefined
     const endRender = timings.start('render-total')
     image = await Promise.race([
-      renderShared(ctx, timeout),
+      // Shared video renders keep their own deadline across range requests.
+      renderShared(extension === 'mp4' ? ctx : { ...ctx, signal: controller.signal }, timeout),
       new Promise<never>((_, reject) => {
-        timer = setTimeout(() => reject(new Error(`OG image render timed out after ${timeout}ms`)), timeout)
+        timer = setTimeout(() => {
+          const error = new Error(`OG image render timed out after ${timeout}ms`)
+          reject(error)
+          controller.abort(error)
+        }, timeout)
       }),
     ]).catch((err: any) => {
       if (err?.message?.includes('timed out')) {

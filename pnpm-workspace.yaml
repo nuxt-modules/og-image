@@ -4,62 +4,14 @@ blockExoticSubdeps: false
 
 minimumReleaseAgeExcludePrune: true
 minimumReleaseAgeExclude:
-  - nuxt-site-config@5.0.4
-  - nuxt-site-config-kit@5.0.4
-  - site-config-stack@5.0.4
   - nuxtseo-layer-devtools
   - nuxtseo-shared
-  - '@fontsource/noto-sans-sc@5.3.1'
   - zod@4.6.7
-  - '@takumi-rs/core-darwin-arm64@2.19.0'
-  - '@takumi-rs/core-darwin-x64@2.19.0'
-  - '@takumi-rs/core-linux-arm64-gnu@2.19.0'
-  - '@takumi-rs/core-linux-arm64-musl@2.19.0'
-  - '@takumi-rs/core-linux-x64-gnu@2.19.0'
-  - '@takumi-rs/core-linux-x64-musl@2.19.0'
-  - '@takumi-rs/core-win32-arm64-msvc@2.19.0'
-  - '@takumi-rs/core-win32-x64-msvc@2.19.0'
-  - '@takumi-rs/core@2.19.0'
-  - '@takumi-rs/helpers@2.19.0'
-  - '@takumi-rs/wasm@2.19.0'
-  - '@unhead/bundler@3.5.0'
-  - '@unhead/vue@3.5.0'
-  - unhead@3.5.0
 
 trustPolicy: no-downgrade
 trustPolicyIgnoreAfter: 262800
 
 trustPolicyExclude:
-  - stylehacks@9.0.8
-  - postcss-unique-selectors@9.0.6
-  - postcss-svgo@9.0.6
-  - postcss-reduce-transforms@9.0.6
-  - postcss-reduce-initial@9.0.7
-  - postcss-ordered-values@9.0.9
-  - postcss-normalize-whitespace@9.0.8
-  - postcss-normalize-url@9.0.7
-  - postcss-normalize-unicode@9.1.1
-  - postcss-normalize-timing-functions@9.0.7
-  - postcss-normalize-string@9.0.7
-  - postcss-normalize-repeat-style@9.0.7
-  - postcss-normalize-positions@9.0.8
-  - postcss-normalize-display-values@9.0.7
-  - postcss-normalize-charset@9.0.6
-  - postcss-minify-selectors@9.0.8
-  - postcss-minify-params@9.0.8
-  - postcss-minify-gradients@9.0.8
-  - postcss-minify-font-values@9.0.9
-  - postcss-merge-rules@9.1.4
-  - postcss-merge-longhand@9.4.0
-  - postcss-discard-overridden@9.0.6
-  - postcss-discard-empty@9.0.8
-  - postcss-discard-duplicates@9.0.7
-  - postcss-discard-comments@9.0.8
-  - postcss-convert-values@9.0.9
-  - postcss-colormin@9.0.8
-  - cssnano-utils@9.0.0
-  - cssnano-preset-default@9.6.0
-  - cssnano@9.6.0
   - chokidar@4.0.3
   - eslint-import-resolver-typescript@3.10.1
   - undici-types@6.21.0
@@ -73,45 +25,21 @@ shellEmulator: true
 
 packages:
   - playground
+  - tools/typecheck
   - '!examples/**'
 
 overrides:
-  '@unhead/vue': ^3.5.0
-  cssnano: 9.6.0
-  cssnano-preset-default: 9.6.0
-  cssnano-utils: 9.0.0
-  postcss-colormin: 9.0.8
-  postcss-convert-values: 9.0.9
-  postcss-discard-comments: 9.0.8
-  postcss-discard-duplicates: 9.0.7
-  postcss-discard-empty: 9.0.8
-  postcss-discard-overridden: 9.0.6
-  postcss-merge-longhand: 9.4.0
-  postcss-merge-rules: 9.1.4
-  postcss-minify-font-values: 9.0.9
-  postcss-minify-gradients: 9.0.8
-  postcss-minify-params: 9.0.8
-  postcss-minify-selectors: 9.0.8
-  postcss-normalize-charset: 9.0.6
-  postcss-normalize-display-values: 9.0.7
-  postcss-normalize-positions: 9.0.8
-  postcss-normalize-repeat-style: 9.0.7
-  postcss-normalize-string: 9.0.7
-  postcss-normalize-timing-functions: 9.0.7
-  postcss-normalize-unicode: 9.1.1
-  postcss-normalize-url: 9.0.7
-  postcss-normalize-whitespace: 9.0.8
-  postcss-ordered-values: 9.0.9
-  postcss-reduce-initial: 9.0.7
-  postcss-reduce-transforms: 9.0.6
-  postcss-svgo: 9.0.6
-  postcss-unique-selectors: 9.0.6
+  '@unhead/vue': ^3.5.5
+  cssnano: 9.9.0
 
-  stylehacks: 9.0.8
-  unhead: ^3.5.0
-  vite: ^8.3.5
+  unhead: ^3.5.5
+  vite: ^8.4.3
   vitest-environment-nuxt: 2.0.0
-  vue: ^3.5.44
+  vue: ^3.5.47
+
+patchedDependencies:
+  # Adapt Module Builder's native compiler calls to the TypeScript 7.1 RC API.
+  '@nuxt/module-builder@2.0.0-alpha.2': patches/@nuxt__module-builder@2.0.0-alpha.2.patch
 
 allowBuilds:
   '@firebase/util': false
@@ -136,103 +64,112 @@ onlyBuiltDependencies:
 
 catalog:
   '@antfu/eslint-config': ^10.0.0
-  '@arethetypeswrong/cli': ^0.18.5
-  '@clack/prompts': ^1.8.1
-  '@fontsource/noto-sans-sc': ^5.3.1
-  '@iconify-json/carbon': ^1.2.29
-  '@iconify-json/logos': ^1.2.17
-  '@iconify-json/noto': ^1.2.9
+  '@arethetypeswrong/cli': ^0.18.6
+  '@clack/prompts': ^1.9.0
+  '@fontsource/noto-sans-sc': ^5.3.2
+  '@iconify-json/carbon': ^1.2.30
+  '@iconify-json/logos': ^1.2.21
+  '@iconify-json/noto': ^1.2.10
   '@iconify-json/ri': ^1.2.10
-  '@iconify-json/tabler': ^1.2.42
+  '@iconify-json/tabler': ^1.2.51
   '@iconify/types': ^2.0.0
-  '@img/sharp-linux-x64': ^0.35.5
-  '@nuxt/content': ^3.16.2
-  '@nuxt/devtools': 4.0.0-beta.7
-  '@nuxt/devtools-kit': 4.0.0-beta.7
-  '@nuxt/fonts': ^1.2.0
-  '@nuxt/icon': ^2.6.1
-  '@nuxt/image': ^2.2.0
-  '@nuxt/kit': ^4.6.2
-  '@nuxt/module-builder': 2.0.0-alpha.1
-  '@nuxt/test-utils': ^4.3.4
-  '@nuxt/ui': ^4.12.0
-  '@nuxtjs/color-mode': ^4.0.1
+  '@img/sharp-linux-x64': ^0.35.6
+  '@nuxt/content': ^3.17.0
+  '@nuxt/devtools': 4.3.0
+  '@nuxt/devtools-kit': 4.3.0
+  '@nuxt/fonts': ^1.2.2
+  '@nuxt/fonts-legacy': npm:@nuxt/fonts@0.14.0
+  '@nuxt/icon': ^2.6.5
+  '@nuxt/image': ^2.2.1
+  '@nuxt/kit': ^4.7.1
+  '@nuxt/module-builder': 2.0.0-alpha.2
+  '@nuxt/test-utils': ^4.5.0
+  '@nuxt/ui': ^4.13.2
+  '@nuxtjs/color-mode': ^4.2.0
   '@nuxtjs/eslint-config-typescript': ^12.1.0
-  '@nuxtjs/i18n': ^10.6.0
+  '@nuxtjs/i18n': ^10.8.0
   '@nuxtjs/tailwindcss': 7.0.0-beta.1
   '@resvg/resvg-js': ^2.6.2
   '@resvg/resvg-wasm': ^2.6.2
-  '@tailwindcss/vite': ^4.3.3
-  '@takumi-rs/core': ^2.19.0
-  '@takumi-rs/helpers': ^2.19.0
-  '@takumi-rs/wasm': ^2.19.0
-  '@unocss/config': ^66.11.0
-  '@unocss/core': ^66.11.0
-  '@unocss/nuxt': ^66.11.0
-  '@unocss/preset-icons': ^66.11.0
-  '@unocss/preset-wind': ^66.11.0
-  '@unocss/preset-wind4': ^66.11.0
-  '@vitejs/plugin-vue': ^6.0.10
-  '@vue/compiler-core': ^3.5.44
-  '@vue/compiler-sfc': ^3.5.44
-  '@vueuse/nuxt': ^15.0.0
+  '@tailwindcss/vite': ^4.3.5
+  '@takumi-rs/core': ^2.23.2
+  '@takumi-rs/helpers': ^2.23.2
+  '@takumi-rs/wasm': ^2.23.2
+  '@typescript/typescript7': npm:typescript@7.1.1-rc
+  '@unocss/config': ^66.14.0
+  '@unocss/core': ^66.14.0
+  '@unocss/nuxt': ^66.14.0
+  '@unocss/preset-icons': ^66.14.0
+  '@unocss/preset-wind': ^66.14.0
+  '@unocss/preset-wind4': ^66.14.0
+  '@vitejs/plugin-vue': ^6.1.1
+  '@vue/compiler-core': ^3.5.47
+  '@vue/compiler-sfc': ^3.5.47
+  '@vue/content-mapper': 4.0.0-alpha.12
+  '@vueuse/nuxt': ^15.1.0
   aws4fetch: ^1.0.20
-  better-sqlite3: ^13.0.3
+  better-sqlite3: ^13.2.0
   birpc: ^4.2.0
   bumpp: ^12.3.0
-  chrome-launcher: ^1.2.2
+  chrome-launcher: ^1.2.3
   consola: ^3.4.2
   defu: ^6.1.7
-  devalue: ^6.0.3
-  eslint: ^10.13.0
-  eslint-plugin-harlanzw: ^0.23.0
-  exsolve: ^1.1.3
+  devalue: ^6.0.4
+  eslint: ^10.17.0
+  eslint-plugin-harlanzw: ^0.24.0
+  exsolve: ^1.3.1
   fnv1a-64: ^0.1.2
-  fontless: ^1.3.4
-  globby: ^16.2.4
+  fontless: ^1.4.1
+  globby: ^17.0.0
   happy-dom: ^21.0.4
   hookable: ^6.1.2
   jest-image-snapshot: ^6.5.2
   less: ^4.9.1
   lightningcss: ^1.33.0
-  lru-cache: ^11.5.3
-  magic-string: ^1.4.3
+  lru-cache: ^11.6.0
+  magic-string: ^1.4.5
   magicast: ^0.5.5
   mocked-exports: ^0.1.1
-  nitropack: ^2.13.5
-  nuxt: 4.6.2
-  nuxt-site-config: ^5.0.4
-  nuxtseo-layer-devtools: ^6.0.2
-  nuxtseo-shared: ^6.0.4
-  nypm: ^0.6.11
+  nitropack: ^2.14.0
+  nuxt: 4.7.1
+  nuxt-site-config: ^5.2.0
+  nuxtseo-layer-devtools: ^6.0.3
+  nuxtseo-shared: ^6.0.7
+  nypm: ^0.6.12
   object-identity: ^0.2.3
   ofetch: ^1.5.1
   ohash: ^2.0.12
-  oxc-parser: ^0.155.0
+  oxc-parser: ^0.163.0
   oxc-walker: ^1.1.1
   pathe: ^2.0.3
-  playwright: ^1.64.1
-  playwright-core: ^1.64.1
+  playwright: ^1.66.0
+  playwright-core: ^1.66.0
   radix3: ^1.1.2
-  sass: ^1.106.1
-  satori: ^0.63.2
-  sharp: ^0.35.5
+  sass: ^1.109.0
+  satori: ^0.65.0
+  satori-harfbuzz: npm:satori@0.63.2
+  sharp: ^0.35.6
   sirv: ^3.0.2
   std-env: ^4.3.0
   strip-literal: ^4.0.0
-  tailwindcss: ^4.3.3
-  tinyexec: ^1.3.1
-  tsdown: ^0.23.7
+  tailwindcss: ^4.3.5
+  tinyexec: ^1.5.1
+  tsdown: ^0.23.10
+  # eslint-disable-next-line pnpm/yaml-no-duplicate-catalog-item -- ESLint and the transpileModule test need TypeScript 6.
   typescript: 6.0.3
   ufo: ^1.6.4
   ultrahtml: ^1.7.0
-  unifont: ^1.0.3
-  unocss: ^66.11.0
-  unplugin: ^3.4.0
-  valibot: ^1.4.2
-  vite: ^8.3.5
+  unifont: ^1.1.0
+  unocss: ^66.14.0
+  unplugin: ^3.7.0
+  unstorage: ^1.17.6
+  valibot: ^1.6.0
+  vite: ^8.4.3
   vitest: ^5.1.2
-  vue: ^3.5.44
-  vue-tsc: ^3.3.13
-  wrangler: ^4.152.0
+  vue: ^3.5.47
+  wrangler: ^4.173.1
   zod: ^4.6.7
+
+catalogs:
+  native:
+    typescript: 7.1.1-rc

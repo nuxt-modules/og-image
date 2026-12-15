@@ -49,6 +49,61 @@ function enqueueValue(queue: ReturnType<typeof createWorkerQueue<Message, Respon
 }
 
 describe('worker queue', () => {
+  it('rejects an already canceled job without starting a worker', async () => {
+    const createWorker = vi.fn(() => createTestWorker())
+    const queue = createWorkerQueue<Message, Response>({ createWorker, executionTimeout: 100, startupTimeout: 100, label: 'test' })
+    const reason = new Error('request timed out')
+    await expect(queue.enqueue(({ id }) => ({ id, value: 'canceled' }), AbortSignal.abort(reason))).rejects.toBe(reason)
+    expect(createWorker).not.toHaveBeenCalled()
+    queue.shutdown()
+  })
+
+  it('removes a canceled queued job without interrupting its neighbours', async () => {
+    const worker = createTestWorker({ responseDelay: 10 })
+    const queue = createWorkerQueue<Message, Response>({ createWorker: () => worker, executionTimeout: 100, startupTimeout: 100, label: 'test' })
+    const controller = new AbortController()
+    const first = enqueueValue(queue, 'first')
+    const canceled = queue.enqueue(({ id }) => ({ id, value: 'canceled' }), controller.signal)
+    const rejected = expect(canceled).rejects.toThrow('request timed out')
+    const last = enqueueValue(queue, 'last')
+    controller.abort(new Error('request timed out'))
+    await rejected
+    await expect(Promise.all([first, last])).resolves.toEqual(['first', 'last'])
+    expect(worker.postMessage.mock.calls.map(([message]) => (message as Message).value)).toEqual(['first', 'last'])
+    expect(worker.terminate).not.toHaveBeenCalled()
+    queue.shutdown()
+  })
+
+  it.each([false, true])('cancels an active job while ready is %s and resumes on a fresh worker', async (ready) => {
+    const worker = createTestWorker({ ready, respond: false })
+    let workers = 0
+    const queue = createWorkerQueue<Message, Response>({ createWorker: () => ++workers === 1 ? worker : createTestWorker(), executionTimeout: 100, startupTimeout: 100, label: 'test' })
+    const controller = new AbortController()
+    const canceled = queue.enqueue(({ id }) => ({ id, value: 'canceled' }), controller.signal)
+    const rejected = expect(canceled).rejects.toThrow('request timed out')
+    const next = enqueueValue(queue, 'next')
+    await Promise.resolve()
+    controller.abort(new Error('request timed out'))
+    await rejected
+    await expect(next).resolves.toBe('next')
+    expect(worker.terminate).toHaveBeenCalledOnce()
+    expect(workers).toBe(2)
+    queue.shutdown()
+  })
+
+  it('unrefs startup and execution guard timers', async () => {
+    const timers = vi.spyOn(globalThis, 'setTimeout')
+    const queue = createWorkerQueue<Message, Response>({ createWorker: () => createTestWorker({ respond: false }), executionTimeout: 1000, startupTimeout: 1000, label: 'test' })
+    const result = enqueueValue(queue, 'active')
+    const rejected = expect(result).rejects.toThrow('terminated')
+    await Promise.resolve()
+    const referenced = timers.mock.results.map(result => result.value.hasRef())
+    queue.shutdown()
+    timers.mockRestore()
+    await rejected
+    expect(referenced).toEqual([false, false])
+  })
+
   it('starts the execution timeout only after each queued job is dispatched', async () => {
     const queue = createWorkerQueue<Message, Response>({
       createWorker: () => createTestWorker({ responseDelay: 15 }),

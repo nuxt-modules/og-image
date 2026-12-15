@@ -126,6 +126,7 @@ export function createWorkerQueue<TMessage, TResponse>(options: QueueOptions) {
     const timer = setTimeout(() => {
       failWorker(new Error(`${options.label} worker startup timed out after ${options.startupTimeout}ms`), newWorker)
     }, options.startupTimeout)
+    timer.unref()
     workerState = { _tag: 'starting', generation, timer, worker: newWorker }
 
     newWorker.on('message', (value) => {
@@ -165,6 +166,7 @@ export function createWorkerQueue<TMessage, TResponse>(options: QueueOptions) {
       takeActive()!.reject(new Error(`${options.label} render timed out after ${options.executionTimeout}ms`))
       continueQueue()
     }, options.executionTimeout)
+    timer.unref()
     active = { _tag: 'running', job, timer }
 
     try {
@@ -190,11 +192,41 @@ export function createWorkerQueue<TMessage, TResponse>(options: QueueOptions) {
       dispatchActive()
   }
 
-  function enqueue(buildMessage: Job<TMessage, TResponse>['buildMessage']): Promise<TResponse> {
+  function enqueue(buildMessage: Job<TMessage, TResponse>['buildMessage'], signal?: AbortSignal): Promise<TResponse> {
     if (stopped)
       return Promise.reject(new Error(`${options.label} worker queue is shut down`))
+    if (signal?.aborted)
+      return Promise.reject(toError(signal.reason))
     return new Promise((resolve, reject) => {
-      queue.push({ id: ++requestId, buildMessage, resolve, reject, attempts: 1 })
+      const job: Job<TMessage, TResponse> = {
+        id: ++requestId,
+        buildMessage,
+        resolve: (response) => {
+          signal?.removeEventListener('abort', cancel)
+          resolve(response)
+        },
+        reject: (error) => {
+          signal?.removeEventListener('abort', cancel)
+          reject(error)
+        },
+        attempts: 1,
+      }
+      function cancel() {
+        if (active._tag !== 'idle' && active.job === job) {
+          stopWorker()
+          takeActive()
+        }
+        else {
+          const index = queue.indexOf(job)
+          if (index === -1)
+            return
+          queue.splice(index, 1)
+        }
+        job.reject(toError(signal!.reason))
+        continueQueue()
+      }
+      signal?.addEventListener('abort', cancel, { once: true })
+      queue.push(job)
       processQueue()
     })
   }

@@ -140,16 +140,16 @@ describe('parseFontBinary', () => {
     expect(allocations).toEqual([])
   })
 
-  it.each([400, 700])('turns a WOFF file into a font Takumi WASM renders like its WOFF2 (weight %i)', async (weight) => {
+  it.each([400, 700])('preserves the rendered glyphs when decoding WOFF (weight %i)', async (weight) => {
     const woff = await readFont(`noto-sans-sc-latin-${weight}-normal.woff`)
-    const woff2 = await readFont(`noto-sans-sc-latin-${weight}-normal.woff2`)
-    await expect(renderWasm(woff, weight)).rejects.toThrow('Unsupported font format')
-    const [fromWoff, fromWoff2] = await Promise.all([
-      renderWasm(await parsed(woff), weight),
-      renderWasm(await parsed(woff2), weight),
+    const decoded = await parsed(woff)
+    const [fromWoff, fromSfnt] = await Promise.all([
+      renderWasm(woff, weight),
+      renderWasm(decoded, weight),
     ])
+    expect(new DataView(decoded.buffer, decoded.byteOffset).getUint32(0)).toBe(0x00010000)
     expect(fromWoff.some(channel => channel < 128)).toBe(true)
-    expect(Buffer.from(fromWoff).equals(Buffer.from(fromWoff2))).toBe(true)
+    expect(Buffer.from(fromSfnt).equals(Buffer.from(fromWoff))).toBe(true)
   })
 
   it('rejects bytes that are no font', async () => {

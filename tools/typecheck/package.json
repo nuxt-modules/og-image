@@ -1,0 +1,8 @@
+{
+  "name": "nuxt-og-image-typecheck",
+  "private": true,
+  "devDependencies": {
+    "@vue/content-mapper": "catalog:",
+    "typescript": "catalog:native"
+  }
+}

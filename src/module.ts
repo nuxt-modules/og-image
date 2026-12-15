@@ -20,7 +20,7 @@ import * as fs from 'node:fs'
 import { existsSync } from 'node:fs'
 import { mkdir, readFile, rename, stat, writeFile } from 'node:fs/promises'
 import { fileURLToPath, pathToFileURL } from 'node:url'
-import { addComponentsDir, addImports, addPlugin, addServerHandler, addServerImports, addServerPlugin, addTemplate, addVitePlugin, createResolver, defineNuxtModule, getLayerDirectories, getNitroVersion, getNuxtModuleVersion, hasNuxtModule, hasNuxtModuleCompatibility, updateTemplates } from '@nuxt/kit'
+import { addComponentsDir, addImports, addNitroPlugin, addPlugin, addServerHandler, addServerImports, addTemplate, addVitePlugin, createResolver, defineNuxtModule, getLayerDirectories, getNuxtModuleVersion, hasNuxtModule, hasNuxtModuleCompatibility, updateTemplates } from '@nuxt/kit'
 import { defu } from 'defu'
 import { fnv1a64Base36 } from 'fnv1a-64'
 import { findPackageJSON, setupNitroRuntimeCompatibility, setupRuntimeAliases } from 'nuxtseo-shared/kit'
@@ -303,6 +303,16 @@ function isProviderEnabledForEnv(provider: keyof CompatibilityFlags, nuxt: Nuxt,
   return (nuxt.options.dev && config.compatibility?.dev?.[provider] !== false) || (!nuxt.options.dev && (config.compatibility?.runtime?.[provider] !== false || config.compatibility?.prerender?.[provider] !== false))
 }
 
+// Nuxt 4 publishes its app runtime as `.js`, Nuxt 5 as `.mjs`.
+function resolveIslandHashFile(appDir: string) {
+  for (const extension of ['mjs', 'js']) {
+    const file = join(appDir, `island-hash.${extension}`)
+    if (existsSync(file))
+      return file
+  }
+  return join(appDir, 'island-hash.js')
+}
+
 const defaultComponentDirs = ['OgImage', 'OgImageCommunity', 'og-image', 'OgImageTemplate']
 
 export default defineNuxtModule<ModuleOptions>({
@@ -537,6 +547,15 @@ export default defineNuxtModule<ModuleOptions>({
     // The asset transform declares them as watch files of each OG component.
     const cssDependencies = new Set<string>()
 
+    async function resolveCssEntry(cssPath: string) {
+      // Leave Nitro's temporary template context before restoring Nuxt's context.
+      await Promise.resolve()
+      return nuxt.runWithContext(() => resolver.resolvePath(cssPath)).catch(() => {
+        // Unresolvable entries are skipped while scanning the remaining stylesheets.
+        return null
+      })
+    }
+
     // UnoCSS provider setup
     if (cssFramework === 'unocss') {
       logger.debug('UnoCSS detected, using UnoCSS provider for OG image styling')
@@ -574,10 +593,7 @@ export default defineNuxtModule<ModuleOptions>({
             const cssPath = typeof cssEntry === 'string' ? cssEntry : cssEntry?.src
             if (!cssPath || !cssPath.endsWith('.css'))
               continue
-            const resolved = await resolver.resolvePath(cssPath).catch(() => {
-              // Unresolvable CSS entries are skipped while scanning later entries.
-              return null
-            })
+            const resolved = await resolveCssEntry(cssPath)
             if (!resolved || !existsSync(resolved))
               continue
             cssDependencies.add(resolved)
@@ -639,7 +655,7 @@ export default defineNuxtModule<ModuleOptions>({
     async function loadNuxtUiColors(): Promise<Record<string, string> | undefined> {
       if (cachedNuxtUiColors)
         return cachedNuxtUiColors
-      if (!hasNuxtModule('@nuxt/ui'))
+      if (!hasNuxtModule('@nuxt/ui', nuxt))
         return undefined
       // Start with Nuxt UI's resolved defaults from .nuxt/app.config.mjs (inlineConfig).
       // This has the fully resolved colors after Nuxt UI's pick() logic.
@@ -694,10 +710,7 @@ export default defineNuxtModule<ModuleOptions>({
             const cssPath = typeof cssEntry === 'string' ? cssEntry : cssEntry?.src
             if (!cssPath || !cssPath.endsWith('.css'))
               continue
-            const resolved = await resolver.resolvePath(cssPath).catch(() => {
-              // Unresolvable CSS entries are skipped while scanning later entries.
-              return null
-            })
+            const resolved = await resolveCssEntry(cssPath)
             if (!resolved || !existsSync(resolved))
               continue
             const content = await readFile(resolved, 'utf-8')
@@ -1447,8 +1460,7 @@ export const componentNames = createDevComponentNamesProxy(${JSON.stringify(devC
     }
     // Nuxt validates island hashes; use its implementation to preserve the contract.
     nuxt.options.nitro.virtual['#og-image/island-hash'] = () => {
-      const islandHashFile = join(nuxt.options.appDir, 'island-hash.js')
-      return `export { getIslandHash } from '${islandHashFile}'`
+      return `export { getIslandHash } from '${resolveIslandHashFile(nuxt.options.appDir)}'`
     }
     nuxt.options.nitro.publicAssets ||= []
     // Serve static font downloads (fontless-resolved + bundled Inter fallback)
@@ -2066,9 +2078,13 @@ export const staticFontCacheDir = ${JSON.stringify(getStaticFontCacheDir(nuxt.op
       addServerHandler({ middleware: true, handler: resolve('./runtime/server/middleware/signing') })
     }
     if (nuxt.options.build && config.publish && !config.zeroRuntime)
-      addServerPlugin(resolve('./runtime/server/plugins/publish'))
-    if (nuxt.options.dev)
-      addServerPlugin(resolve(getNitroVersion(nuxt) === 3 ? './runtime/server/plugins/auto-eject-nitro3' : './runtime/server/plugins/auto-eject'))
+      addNitroPlugin(resolve('./runtime/server/plugins/publish'))
+    if (nuxt.options.dev) {
+      addNitroPlugin({
+        nitro2: resolve('./runtime/server/plugins/auto-eject'),
+        nitro3: resolve('./runtime/server/plugins/auto-eject-nitro3'),
+      })
+    }
     // always call this as we may have routes only discovered at build time
     setupPrerenderHandler(config, resolver, getDetectedRenderers)
 

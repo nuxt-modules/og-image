@@ -1,5 +1,21 @@
 # Changelog
 
+## 7.4.0
+
+[Compare changes](https://github.com/nuxt-modules/og-image/compare/v7.3.1...v7.4.0)
+
+### Changes
+
+- An image set with `url` no longer gets the default `width` 1200 and `height` 600 tags. Pass `width` and `height` if you want those tags. [#843](https://github.com/nuxt-modules/og-image/pull/843)
+- The `og:image:type` tag now uses a MIME type from the file extension. An unknown type omits the tag. Before, URLs such as `/img/abc123?w=1200` gave `image/abc123`. [#843](https://github.com/nuxt-modules/og-image/pull/843)
+- Error responses and resolver redirects are no longer sent with `immutable` cache headers. A CDN no longer keeps a failed render for the full TTL. [#841](https://github.com/nuxt-modules/og-image/pull/841)
+- When the preset cannot run sharp, a Satori JPEG request now renders as PNG at runtime instead of a 500. The `og:image:type` tag still says `image/jpeg` for these URLs. [#848](https://github.com/nuxt-modules/og-image/pull/848)
+- Nuxt Fonts is detected when another module installs it, such as `@nuxt/ui`. [#839](https://github.com/nuxt-modules/og-image/pull/839)
+- Nuxt plugins have names in traces. [#837](https://github.com/nuxt-modules/og-image/pull/837), [#850](https://github.com/nuxt-modules/og-image/pull/850)
+- Docs examples and version floors match the source. [#842](https://github.com/nuxt-modules/og-image/pull/842), [#846](https://github.com/nuxt-modules/og-image/pull/846)
+
+Thanks [@lutejka](https://github.com/lutejka) for the plugin names in traces.
+
 ## 7.3.1
 
 [Compare changes](https://github.com/nuxt-modules/og-image/compare/v7.3.0...v7.3.1)
