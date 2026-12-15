@@ -301,6 +301,16 @@ function isProviderEnabledForEnv(provider: keyof CompatibilityFlags, nuxt: Nuxt,
   return (nuxt.options.dev && config.compatibility?.dev?.[provider] !== false) || (!nuxt.options.dev && (config.compatibility?.runtime?.[provider] !== false || config.compatibility?.prerender?.[provider] !== false))
 }
 
+// Nuxt 4 publishes its app runtime as `.js`, Nuxt 5 as `.mjs`.
+function resolveIslandHashFile(appDir: string) {
+  for (const extension of ['mjs', 'js']) {
+    const file = join(appDir, `island-hash.${extension}`)
+    if (existsSync(file))
+      return file
+  }
+  return join(appDir, 'island-hash.js')
+}
+
 const defaultComponentDirs = ['OgImage', 'OgImageCommunity', 'og-image', 'OgImageTemplate']
 
 export default defineNuxtModule<ModuleOptions>({
@@ -1435,8 +1445,7 @@ export const componentNames = createDevComponentNamesProxy(${JSON.stringify(devC
     }
     // Nuxt validates island hashes; use its implementation to preserve the contract.
     nuxt.options.nitro.virtual['#og-image/island-hash'] = () => {
-      const islandHashFile = join(nuxt.options.appDir, 'island-hash.js')
-      return `export { getIslandHash } from '${islandHashFile}'`
+      return `export { getIslandHash } from '${resolveIslandHashFile(nuxt.options.appDir)}'`
     }
     nuxt.options.nitro.publicAssets ||= []
     // Serve static font downloads (fontless-resolved + bundled Inter fallback)
