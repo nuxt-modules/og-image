@@ -24,10 +24,7 @@ let warningContext: import('node:async_hooks').AsyncLocalStorage<string[]> | und
 let restoreWarn: (() => void) | undefined
 
 function captureWarning(args: unknown[]) {
-  // On platforms without async context, skip ambiguous overlapping warnings.
-  const warnings = warningContext
-    ? warningContext.getStore()
-    : captures.size === 1 ? captures.values().next().value : undefined
+  const warnings = warningContext?.getStore()
   if (!warnings || !captures.has(warnings))
     return
   const msg = args.filter(arg => typeof arg === 'string').join(' ')
@@ -36,25 +33,30 @@ function captureWarning(args: unknown[]) {
 }
 
 async function withWarningCapture<T>(warnings: string[], fn: () => Promise<T>): Promise<T> {
+  // Even a single debug render can overlap unrelated console calls.
+  const AsyncLocalStorage = globalThis.process?.getBuiltinModule?.('node:async_hooks')?.AsyncLocalStorage
+  if (!AsyncLocalStorage)
+    return fn()
+  warningContext ??= new AsyncLocalStorage<string[]>()
   if (!captures.size) {
-    const AsyncLocalStorage = globalThis.process?.getBuiltinModule?.('node:async_hooks')?.AsyncLocalStorage
-    if (AsyncLocalStorage)
-      warningContext ??= new AsyncLocalStorage<string[]>()
     const original = console.warn
+    // A logger installed mid-render may keep forwarding to this wrapper after cleanup.
+    let active = true
     function warn(...args: unknown[]) {
       original.apply(console, args)
-      if (console.warn === warn)
+      if (active)
         captureWarning(args)
     }
     console.warn = warn
     restoreWarn = () => {
+      active = false
       if (console.warn === warn)
         console.warn = original
     }
   }
   captures.add(warnings)
   try {
-    return await (warningContext ? warningContext.run(warnings, fn) : fn())
+    return await warningContext.run(warnings, fn)
   }
   finally {
     captures.delete(warnings)

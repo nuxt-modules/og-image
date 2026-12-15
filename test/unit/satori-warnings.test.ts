@@ -49,6 +49,23 @@ describe('satori warning capture', () => {
     expect(console.warn).toBe(warn)
   })
 
+  it('leaves unrelated warnings out of debug results without async context', async () => {
+    vi.spyOn(process, 'getBuiltinModule').mockReturnValue(undefined)
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    const started = Promise.withResolvers<void>()
+    const finish = Promise.withResolvers<string>()
+    render.mockImplementationOnce(() => {
+      started.resolve()
+      return finish.promise
+    })
+    const pending = renderer.debug(event())
+    await started.promise
+    console.warn('WARN another request')
+    finish.resolve('<svg/>')
+    expect((await pending).warnings).toEqual([])
+    expect(warn).toHaveBeenCalledWith('WARN another request')
+  })
+
   it('keeps overlapping debug warnings separate and restores the console', async () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
     for (const name of ['first', 'second']) {
@@ -69,9 +86,11 @@ describe('satori warning capture', () => {
     render.mockImplementationOnce(async () => {
       const previous = console.warn
       console.warn = (...args) => previous(...args)
+      console.warn('WARN during')
       return '<svg/>'
     })
-    await renderer.debug(event())
+    const first = await renderer.debug(event())
+    expect(first.warnings).toEqual(['during'])
     const installed = console.warn
     render.mockImplementationOnce(async () => {
       console.warn('WARN later')
@@ -80,7 +99,7 @@ describe('satori warning capture', () => {
     const result = await renderer.debug(event())
     expect(result.warnings).toEqual(['later'])
     expect(console.warn).toBe(installed)
-    expect(warn).toHaveBeenCalledOnce()
+    expect(warn).toHaveBeenCalledTimes(2)
   })
 
   it('restores the console when the renderer throws synchronously', async () => {
