@@ -16,6 +16,7 @@ interface QueueOptions {
   startupTimeout: number
   label: string
   maxAttempts?: number
+  concurrency?: 1 | 2
 }
 
 type WorkerQueueEvent<TResponse>
@@ -66,14 +67,15 @@ export function parseWorkerTimeout(value: string | undefined, fallback = 30_000)
   return Number.isSafeInteger(timeout) && timeout > 0 ? timeout : fallback
 }
 
-export function createWorkerQueue<TMessage, TResponse>(options: QueueOptions) {
+function createWorkerSlot<TMessage, TResponse>(
+  options: QueueOptions,
+  queue: Array<Job<TMessage, TResponse>>,
+  processQueue: () => void,
+  nextGeneration: () => number,
+) {
   const maxAttempts = options.maxAttempts ?? 2
-  const queue: Array<Job<TMessage, TResponse>> = []
   let active: ActiveState<TMessage, TResponse> = { _tag: 'idle' }
   let workerState: WorkerState = { _tag: 'stopped' }
-  let requestId = 0
-  let workerGeneration = 0
-  let stopped = false
 
   function stopWorker() {
     if (workerState._tag === 'stopped' || workerState._tag === 'stopping')
@@ -95,8 +97,7 @@ export function createWorkerQueue<TMessage, TResponse>(options: QueueOptions) {
         return
       clearTimeout(timer)
       stopping.error = error
-      for (const job of queue.splice(0))
-        job.reject(error)
+      processQueue()
     }
 
     function finishTermination() {
@@ -156,7 +157,7 @@ export function createWorkerQueue<TMessage, TResponse>(options: QueueOptions) {
       return
     }
 
-    const generation = ++workerGeneration
+    const generation = nextGeneration()
     const timer = setTimeout(() => {
       failWorker(new Error(`${options.label} worker startup timed out after ${options.startupTimeout}ms`), newWorker)
     }, options.startupTimeout)
@@ -213,8 +214,8 @@ export function createWorkerQueue<TMessage, TResponse>(options: QueueOptions) {
     }
   }
 
-  function processQueue() {
-    if (stopped || active._tag !== 'idle' || workerState._tag === 'stopping')
+  function runNext() {
+    if (active._tag !== 'idle' || workerState._tag === 'stopping')
       return
     const job = queue.shift()
     if (!job)
@@ -226,13 +227,55 @@ export function createWorkerQueue<TMessage, TResponse>(options: QueueOptions) {
       dispatchActive()
   }
 
+  function cancel(job: Job<TMessage, TResponse>) {
+    if (active._tag === 'idle' || active.job !== job)
+      return false
+    stopWorker()
+    takeActive()
+    return true
+  }
+
+  function shutdown(error: Error) {
+    stopWorker()
+    takeActive()?.reject(error)
+  }
+
+  return {
+    runNext,
+    cancel,
+    shutdown,
+    get error() {
+      return workerState._tag === 'stopping' ? workerState.error : undefined
+    },
+  }
+}
+
+export function createWorkerQueue<TMessage, TResponse>(options: QueueOptions) {
+  const queue: Array<Job<TMessage, TResponse>> = []
+  let requestId = 0
+  let workerGeneration = 0
+  let stopped = false
+  const slots = Array.from({ length: options.concurrency ?? 1 }, () =>
+    createWorkerSlot(options, queue, processQueue, () => ++workerGeneration))
+
+  function processQueue() {
+    if (stopped || !queue.length)
+      return
+    // A stalled termination only blocks its own slot. Reject pending work if all slots failed.
+    if (slots.every(slot => slot.error)) {
+      for (const job of queue.splice(0))
+        job.reject(slots[0]!.error!)
+      return
+    }
+    for (const slot of slots)
+      slot.runNext()
+  }
+
   function enqueue(buildMessage: Job<TMessage, TResponse>['buildMessage'], signal?: AbortSignal): Promise<TResponse> {
     if (stopped)
       return Promise.reject(new Error(`${options.label} worker queue is shut down`))
     if (signal?.aborted)
       return Promise.reject(toError(signal.reason))
-    if (workerState._tag === 'stopping' && workerState.error)
-      return Promise.reject(workerState.error)
     return new Promise((resolve, reject) => {
       const job: Job<TMessage, TResponse> = {
         id: ++requestId,
@@ -248,18 +291,14 @@ export function createWorkerQueue<TMessage, TResponse>(options: QueueOptions) {
         attempts: 1,
       }
       function cancel() {
-        if (active._tag !== 'idle' && active.job === job) {
-          stopWorker()
-          takeActive()
-        }
-        else {
+        if (!slots.some(slot => slot.cancel(job))) {
           const index = queue.indexOf(job)
           if (index === -1)
             return
           queue.splice(index, 1)
         }
         job.reject(toError(signal!.reason))
-        continueQueue()
+        queueMicrotask(processQueue)
       }
       signal?.addEventListener('abort', cancel, { once: true })
       queue.push(job)
@@ -269,9 +308,9 @@ export function createWorkerQueue<TMessage, TResponse>(options: QueueOptions) {
 
   function shutdown() {
     stopped = true
-    stopWorker()
     const error = new Error(`${options.label} worker terminated`)
-    takeActive()?.reject(error)
+    for (const slot of slots)
+      slot.shutdown(error)
     for (const job of queue.splice(0))
       job.reject(error)
   }

@@ -1,4 +1,5 @@
 import type { ResvgRenderOptions } from '@resvg/resvg-js'
+import { availableParallelism } from 'node:os'
 import { Worker } from 'node:worker_threads'
 import { createWorkerQueue, parseWorkerTimeout } from '../worker-queue'
 
@@ -37,6 +38,7 @@ type RenderResponse
 // own bound so native addon load failures cannot leave prerendering hung.
 const workerTimeout = parseWorkerTimeout(process.env.NUXT_OG_IMAGE_WORKER_TIMEOUT)
 const workerQueue = createWorkerQueue<RenderMessage, RenderResponse>({
+  concurrency: import.meta.prerender && availableParallelism() > 1 ? 2 : 1,
   createWorker: () => new Worker(workerCode, { eval: true }),
   executionTimeout: workerTimeout,
   startupTimeout: workerTimeout,

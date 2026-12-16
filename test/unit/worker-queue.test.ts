@@ -59,6 +59,51 @@ function createSlowExitQueue(timeout = 100) {
 }
 
 describe('worker queue', () => {
+  it('lets the next free worker drain pending renders while another is busy', async () => {
+    const slow = createTestWorker({ respond: false })
+    const fast = createTestWorker()
+    const createWorker = vi.fn(() => fast).mockReturnValueOnce(slow)
+    const queue = createWorkerQueue<Message, Response>({ createWorker, concurrency: 2, executionTimeout: 1000, startupTimeout: 1000, label: 'test' })
+    const first = enqueueValue(queue, 'slow')
+    const rejected = expect(first).rejects.toThrow('terminated')
+    expect(createWorker).toHaveBeenCalledOnce()
+    try {
+      await expect(Promise.all([enqueueValue(queue, 'second'), enqueueValue(queue, 'third')])).resolves.toEqual(['second', 'third'])
+      expect(createWorker).toHaveBeenCalledTimes(2)
+    }
+    finally {
+      queue.shutdown()
+      await rejected
+    }
+    expect(fast.terminate).toHaveBeenCalledOnce()
+    expect(slow.terminate).toHaveBeenCalledOnce()
+  })
+
+  it('keeps serving work on one worker when the other fails to terminate', async () => {
+    const slow = createTestWorker({ respond: false })
+    slow.terminate.mockRejectedValue(new Error('termination failed'))
+    const createWorker = vi.fn(() => createTestWorker()).mockReturnValueOnce(slow)
+    const queue = createWorkerQueue<Message, Response>({ createWorker, concurrency: 2, executionTimeout: 1000, startupTimeout: 1000, label: 'test' })
+    const active = new AbortController()
+    const queued = new AbortController()
+    const first = queue.enqueue(({ id }) => ({ id, value: 'first' }), active.signal)
+    const second = enqueueValue(queue, 'second')
+    const third = queue.enqueue(({ id }) => ({ id, value: 'third' }), queued.signal)
+    const fourth = enqueueValue(queue, 'fourth')
+    const results = Promise.allSettled([first, second, third, fourth])
+    queued.abort(new Error('queued'))
+    active.abort(new Error('active'))
+    expect(await results).toEqual([
+      { status: 'rejected', reason: active.signal.reason },
+      { status: 'fulfilled', value: 'second' },
+      { status: 'rejected', reason: queued.signal.reason },
+      { status: 'fulfilled', value: 'fourth' },
+    ])
+    await expect(enqueueValue(queue, 'next')).resolves.toBe('next')
+    expect(createWorker).toHaveBeenCalledTimes(2)
+    queue.shutdown()
+  })
+
   it('rejects an already canceled job without starting a worker', async () => {
     const createWorker = vi.fn(() => createTestWorker())
     const queue = createWorkerQueue<Message, Response>({ createWorker, executionTimeout: 100, startupTimeout: 100, label: 'test' })
