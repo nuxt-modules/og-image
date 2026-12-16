@@ -59,6 +59,23 @@ function createSlowExitQueue(timeout = 100) {
 }
 
 describe('worker queue', () => {
+  it('uses the idle worker after cancellation and replaces the other only on demand', async () => {
+    const createWorker = vi.fn(() => createTestWorker())
+      .mockImplementationOnce(() => createTestWorker({ respond: false }))
+    const queue = createWorkerQueue<Message, Response>({ createWorker, concurrency: 2, executionTimeout: 1000, startupTimeout: 1000, label: 'test' })
+    const controller = new AbortController()
+    const first = queue.enqueue(({ id }) => ({ id, value: 'first' }), controller.signal)
+    await expect(enqueueValue(queue, 'second')).resolves.toBe('second')
+    controller.abort(new Error('expired'))
+    await expect(first).rejects.toThrow('expired')
+
+    await expect(enqueueValue(queue, 'next')).resolves.toBe('next')
+    expect(createWorker).toHaveBeenCalledTimes(2)
+    await expect(Promise.all([enqueueValue(queue, 'a'), enqueueValue(queue, 'b')])).resolves.toEqual(['a', 'b'])
+    expect(createWorker).toHaveBeenCalledTimes(3)
+    queue.shutdown()
+  })
+
   it('lets the next free worker drain pending renders while another is busy', async () => {
     const slow = createTestWorker({ respond: false })
     const fast = createTestWorker()

@@ -214,8 +214,8 @@ function createWorkerSlot<TMessage, TResponse>(
     }
   }
 
-  function runNext() {
-    if (active._tag !== 'idle' || workerState._tag === 'stopping')
+  function runNext(state: 'ready' | 'stopped') {
+    if (active._tag !== 'idle' || workerState._tag !== state)
       return
     const job = queue.shift()
     if (!job)
@@ -223,7 +223,7 @@ function createWorkerSlot<TMessage, TResponse>(
     active = { _tag: 'waiting', job }
     if (workerState._tag === 'stopped')
       startWorker()
-    else if (workerState._tag === 'ready')
+    else
       dispatchActive()
   }
 
@@ -267,8 +267,13 @@ export function createWorkerQueue<TMessage, TResponse>(options: QueueOptions) {
         job.reject(slots[0]!.error!)
       return
     }
+    // Starting a replacement can consume the request deadline while another worker sits idle.
     for (const slot of slots)
-      slot.runNext()
+      slot.runNext('ready')
+    if (queue.length) {
+      for (const slot of slots)
+        slot.runNext('stopped')
+    }
   }
 
   function enqueue(buildMessage: Job<TMessage, TResponse>['buildMessage'], signal?: AbortSignal): Promise<TResponse> {
