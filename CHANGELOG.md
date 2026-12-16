@@ -1,5 +1,24 @@
 # Changelog
 
+## 7.4.1
+
+[Compare changes](https://github.com/nuxt-modules/og-image/compare/v7.4.0...v7.4.1)
+
+### Changes
+
+- Nuxt 5: the default image adds only Open Graph tags. Add Twitter tags with `key: 'twitter'` or set `ogImage.includeTwitter: true`. [#869](https://github.com/nuxt-modules/og-image/pull/869)
+- Nitro 3: the default image cache no longer makes Nitro install `lru-cache` in the app. [#870](https://github.com/nuxt-modules/og-image/pull/870)
+- Nuxt 5: the island hash runtime resolves from the installed Nuxt package, and deferred callbacks keep the Nuxt context. [#858](https://github.com/nuxt-modules/og-image/pull/858), [#860](https://github.com/nuxt-modules/og-image/pull/860)
+- Satori wires HarfBuzz only when the installed Satori depends on it. [#859](https://github.com/nuxt-modules/og-image/pull/859)
+- A request that times out cancels its queued and active Takumi and resvg renders. The queue waits for a canceled worker to exit and uses idle workers first. [#856](https://github.com/nuxt-modules/og-image/pull/856), [#863](https://github.com/nuxt-modules/og-image/pull/863), [#867](https://github.com/nuxt-modules/og-image/pull/867), [#876](https://github.com/nuxt-modules/og-image/pull/876)
+- Takumi keeps rendering when several fonts fail to load. [#864](https://github.com/nuxt-modules/og-image/pull/864)
+- Satori debug renders keep their own warnings and return the SVG on both Cloudflare Workers module registries. [#865](https://github.com/nuxt-modules/og-image/pull/865), [#873](https://github.com/nuxt-modules/og-image/pull/873)
+- Raw cache entries with BigInt values keep the byte limit. [#872](https://github.com/nuxt-modules/og-image/pull/872)
+- PNG prerenders are faster. resvg skips system font scans when no text needs them and uses two workers on machines with several CPUs. [#862](https://github.com/nuxt-modules/og-image/pull/862), [#874](https://github.com/nuxt-modules/og-image/pull/874), [#875](https://github.com/nuxt-modules/og-image/pull/875)
+- A cache hit uses one storage read on drivers that support it. [#871](https://github.com/nuxt-modules/og-image/pull/871)
+
+Thanks [@danielroe](https://github.com/danielroe) for the Nuxt 5 runtime and HarfBuzz fixes.
+
 ## 7.4.0
 
 [Compare changes](https://github.com/nuxt-modules/og-image/compare/v7.3.1...v7.4.0)
