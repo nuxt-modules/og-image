@@ -100,6 +100,8 @@ describe.skipIf(!fixtureReady)('generated component types (basic fixture)', () =
     // Invalid union value ('blue' not in 'dark' | 'light')
     expect(diagnostics).toContain('"blue"')
     expect(diagnostics).toMatch(/"dark" \| "light"|"light" \| "dark"/)
+    // svg is not an og:image format
+    expect(diagnostics).toContain('"svg"')
   }, 60_000)
 })
 

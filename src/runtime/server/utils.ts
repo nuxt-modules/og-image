@@ -3,7 +3,7 @@ import type { OgImageComponent, OgImageOptionsInternal, OgImageRuntimeConfig } f
 import { useRuntimeConfig } from 'nuxt/server'
 import { joinURL } from 'ufo'
 import { componentNames } from '#og-image-virtual/component-names.mjs'
-import { buildOgImageUrl } from '../shared'
+import { buildOgImageUrl, resolveOgImageExtension } from '../shared'
 
 export interface GetOgImagePathResult {
   path: string
@@ -14,7 +14,7 @@ export interface GetOgImagePathResult {
 export function getOgImagePath(event: Pick<RequestEvent, 'context'>, _pagePath: string, _options?: Partial<OgImageOptionsInternal>): GetOgImagePathResult {
   const baseURL = useRuntimeConfig().app.baseURL
   const { defaults, security, prerenderDynamicUrls } = useOgImageRuntimeConfig(event)
-  const extension = _options?.extension || defaults.extension
+  const extension = resolveOgImageExtension(_options?.extension, defaults.extension)
   // Emit dynamic URLs during prerender when static /_og/s/ prerendering is ignored by Nitro.
   // Otherwise prerendered HTML uses static /_og/s/ files written to disk.
   const isStatic = import.meta.prerender && !prerenderDynamicUrls
