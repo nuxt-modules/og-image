@@ -12,9 +12,8 @@ import RendererSelectModal from '../components/og-image/RendererSelectModal.vue'
 import { GlobalDebugKey, PathDebugKey, PathDebugStatusKey, RefetchPathDebugKey } from '../lib/og-image/keys'
 import { useOgImage } from '../lib/og-image/og-image'
 import { encodeOgImageParams } from '../lib/og-image/shared/urlEncoding'
+import { getImageDebugPath } from '../lib/og-image/util/debugPath'
 import { ogImageKey, options, optionsOverrides } from '../lib/og-image/util/logic'
-
-const RE_IMAGE_EXT = /\.(png|jpeg|jpg|webp)$/
 
 await loadShiki()
 
@@ -41,7 +40,7 @@ function getHostOgImageDebugUrl(): string | undefined {
     const content = meta?.getAttribute('content')
     if (!content?.includes('/_og/'))
       return
-    return new URL(content).pathname.replace(RE_IMAGE_EXT, '.json')
+    return getImageDebugPath(new URL(content).pathname)
   }
   catch {
     // Cross-origin parent documents cannot be inspected; fall back to route options.
