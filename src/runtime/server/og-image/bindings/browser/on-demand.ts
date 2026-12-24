@@ -3,6 +3,7 @@ import type { H3Event } from '#nuxtseo/h3'
 import { createConsola } from 'consola'
 import playwrightCore from 'playwright-core'
 import { exec } from 'tinyexec'
+import { useOgImageRuntimeConfig } from '../../../utils'
 
 let installedChromium = false
 let installChromiumPromise: Promise<void>
@@ -36,6 +37,6 @@ export async function createBrowser(_event?: H3Event): Promise<Browser | void> {
 
   return await playwrightCore.chromium.launch({
     headless: true,
-    timeout: 15_000,
+    timeout: useOgImageRuntimeConfig().security?.renderTimeout ?? 15_000,
   })
 }
