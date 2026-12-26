@@ -6,6 +6,7 @@ import { createHash } from 'node:crypto'
 import { existsSync } from 'node:fs'
 import { readdir, readFile, writeFile } from 'node:fs/promises'
 import { resolvePath, useNuxt } from '@nuxt/kit'
+import { resolveModulePath } from 'exsolve'
 import MagicString from 'magic-string'
 import { parseAndWalk } from 'oxc-walker'
 import { dirname, join } from 'pathe'
@@ -20,7 +21,8 @@ const RE_WASM_IMPORT = /import\("(\.\/wasm\/[^"]+\.wasm)"\)/g
 export async function setupBuildHandler(config: ModuleOptions, resolve: Resolver, getDetectedRenderers: () => Set<RendererType>, nuxt: Nuxt = useNuxt()) {
   const nitroConfig = nuxt.options.nitro
   // stub packages that aren't available or used on edge runtimes
-  const mockCode = `import proxy from 'mocked-exports/proxy';export default proxy;export * from 'mocked-exports/proxy';`
+  const proxyPath = JSON.stringify(resolveModulePath('mocked-exports/proxy', { from: import.meta.url, preserveSymlinks: true }))
+  const mockCode = `import proxy from ${proxyPath};export default proxy;export * from ${proxyPath};`
   nitroConfig.virtual = nitroConfig.virtual || {}
   // playwright-core has many deep imports - stub the package and its deps entirely
   nitroConfig.virtual['playwright-core'] = mockCode
