@@ -20,11 +20,26 @@ export default defineConfig({
           exclude: [
             './test/e2e/**/*.test.ts',
             './test/e2e-not-nuxt/**/*.test.ts',
+            './test/unit/dev-warnings.test.ts',
             './test/unit/prerender-mode.test.ts',
             './test/unit/resvg-worker-queue.test.ts',
             './test/unit/takumi-worker-queue.test.ts',
             '**/.claude/**',
             '**/node_modules/**',
+          ],
+        },
+      }),
+      defineProject({
+        resolve: { alias: runtimeAlias },
+        define: {
+          'import.meta.dev': 'true',
+          'import.meta.prerender': 'false',
+        },
+        test: {
+          name: 'unit-dev',
+          environment: 'node',
+          include: [
+            './test/unit/dev-warnings.test.ts',
           ],
         },
       }),

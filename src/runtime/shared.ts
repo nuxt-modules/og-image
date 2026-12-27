@@ -8,6 +8,8 @@ export { buildOgImageUrl, decodeOgImageParams, encodeOgImageParams, extractEncod
 
 const RE_KEBAB_CASE = /-([a-z])/g
 const RE_IMAGE_EXTENSION = /\.(?:png|jpe?g|webp)(?=$|\?)/
+const RE_QUERY_OR_HASH = /[?#]/
+const RE_ORIGIN = /^(?:[a-z][a-z0-9+.-]*:)?\/\/[^/]*/i
 
 /** The MP4 rendition of an OG image lives at the same URL with an `.mp4` extension. */
 export function toVideoUrl(imageUrl: string) {
@@ -40,6 +42,15 @@ export function generateMeta(url: OgImagePrebuilt['url'] | string, resolvedOptio
   const includeTwitter = metaOptions.includeTwitter !== false
     && (isTwitterOnly || (key === 'og' && metaOptions.includeTwitterOnOgKey !== false))
 
+  const isPrebuilt = 'url' in resolvedOptions && !!resolvedOptions.url
+  const resolvedUrl = toValue(url) as string
+  const type = (!isTwitterOnly || (import.meta.dev && isPrebuilt))
+    ? getImageMimeType(resolvedUrl, resolvedOptions.extension)
+    : undefined
+
+  if (import.meta.dev && isPrebuilt && type && UNSUPPORTED_SOCIAL_IMAGE_TYPES.has(type))
+    warnUnsupportedPrebuiltFormat(resolvedUrl, type)
+
   const meta: ResolvableMeta[] = []
 
   if (includeTwitter) {
@@ -50,7 +61,6 @@ export function generateMeta(url: OgImagePrebuilt['url'] | string, resolvedOptio
 
   if (!isTwitterOnly) {
     meta.push({ property: 'og:image', content: url })
-    const type = getImageMimeType(toValue(url) as string, resolvedOptions.extension)
     // A prebuilt URL can have no file extension. A guessed type would be invalid.
     if (type)
       meta.push({ property: 'og:image:type', content: type })
@@ -65,7 +75,6 @@ export function generateMeta(url: OgImagePrebuilt['url'] | string, resolvedOptio
       meta.push({ property: 'og:image:height', content: resolvedOptions.height })
   }
   // A prebuilt image has no rendered MP4 next to it.
-  const isPrebuilt = 'url' in resolvedOptions && !!resolvedOptions.url
   if ('video' in resolvedOptions && resolvedOptions.video && !isTwitterOnly && !isPrebuilt) {
     const videoUrl = () => toVideoUrl(toValue(url) as string)
     meta.push({ property: 'og:video', content: videoUrl })
@@ -188,14 +197,29 @@ const IMAGE_MIME_TYPES: Record<string, string> = {
   svg: 'image/svg+xml',
 }
 
+const UNSUPPORTED_SOCIAL_IMAGE_TYPES = new Set(['image/svg+xml', 'image/avif'])
+const _warnedPrebuiltUrls = new Set<string>()
+
+function warnUnsupportedPrebuiltFormat(url: string, mimeType: string): void {
+  if (_warnedPrebuiltUrls.has(url))
+    return
+  if (_warnedPrebuiltUrls.size >= 100)
+    _warnedPrebuiltUrls.clear()
+  _warnedPrebuiltUrls.add(url)
+  console.warn(`[nuxt-og-image] Prebuilt og:image "${url}" uses ${mimeType}. Social platforms (X, Facebook, Slack, LinkedIn) require PNG, JPEG, or WebP for og:image.`)
+}
+
 /**
  * MIME type of an image URL, read from its file extension.
  * A URL without an extension uses `fallbackExtension`. An unknown extension returns `undefined`.
  */
 export function getImageMimeType(url: string, fallbackExtension?: string): string | undefined {
-  const lastSegment = withoutQuery(url)!.split('/').pop() || ''
+  const cleanUrl = url.split(RE_QUERY_OR_HASH, 1)[0] || ''
+  const pathname = cleanUrl.replace(RE_ORIGIN, '')
+  const lastSegment = pathname.split('/').pop() || ''
   const dot = lastSegment.lastIndexOf('.')
-  const extension = dot === -1 ? fallbackExtension : lastSegment.slice(dot + 1)
+  const hasExtension = dot > 0 && dot < lastSegment.length - 1
+  const extension = hasExtension ? lastSegment.slice(dot + 1) : fallbackExtension
   return extension ? IMAGE_MIME_TYPES[extension.toLowerCase()] : undefined
 }
 
