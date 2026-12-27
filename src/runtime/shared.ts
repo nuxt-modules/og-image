@@ -10,6 +10,7 @@ const RE_KEBAB_CASE = /-([a-z])/g
 const RE_IMAGE_EXTENSION = /\.(?:png|jpe?g|webp)(?=$|\?)/
 const RE_QUERY_OR_HASH = /[?#]/
 const RE_ORIGIN = /^(?:[a-z][a-z0-9+.-]*:)?\/\/[^/]*/i
+const RE_URL_CREDENTIALS = /^((?:[a-z][a-z0-9+.-]*:)?\/\/)[^/@]*@/i
 
 /** The MP4 rendition of an OG image lives at the same URL with an `.mp4` extension. */
 export function toVideoUrl(imageUrl: string) {
@@ -42,13 +43,14 @@ export function generateMeta(url: OgImagePrebuilt['url'] | string, resolvedOptio
   const includeTwitter = metaOptions.includeTwitter !== false
     && (isTwitterOnly || (key === 'og' && metaOptions.includeTwitterOnOgKey !== false))
 
+  const emitsImage = !isTwitterOnly || includeTwitter
   const isPrebuilt = 'url' in resolvedOptions && !!resolvedOptions.url
   const resolvedUrl = toValue(url) as string
-  const type = (!isTwitterOnly || (import.meta.dev && isPrebuilt))
+  const type = (!isTwitterOnly || (import.meta.dev && isPrebuilt && emitsImage))
     ? getImageMimeType(resolvedUrl, resolvedOptions.extension)
     : undefined
 
-  if (import.meta.dev && isPrebuilt && type && UNSUPPORTED_SOCIAL_IMAGE_TYPES.has(type))
+  if (import.meta.dev && isPrebuilt && emitsImage && type && UNSUPPORTED_SOCIAL_IMAGE_TYPES.has(type))
     warnUnsupportedPrebuiltFormat(resolvedUrl, type)
 
   const meta: ResolvableMeta[] = []
@@ -200,13 +202,19 @@ const IMAGE_MIME_TYPES: Record<string, string> = {
 const UNSUPPORTED_SOCIAL_IMAGE_TYPES = new Set(['image/svg+xml', 'image/avif'])
 const _warnedPrebuiltUrls = new Set<string>()
 
+function sanitizeWarningUrl(url: string): string {
+  const clean = url.split(RE_QUERY_OR_HASH, 1)[0] || ''
+  return clean.replace(RE_URL_CREDENTIALS, '$1')
+}
+
 function warnUnsupportedPrebuiltFormat(url: string, mimeType: string): void {
-  if (_warnedPrebuiltUrls.has(url))
+  const safeUrl = sanitizeWarningUrl(url)
+  if (_warnedPrebuiltUrls.has(safeUrl))
     return
   if (_warnedPrebuiltUrls.size >= 100)
     _warnedPrebuiltUrls.clear()
-  _warnedPrebuiltUrls.add(url)
-  console.warn(`[nuxt-og-image] Prebuilt og:image "${url}" uses ${mimeType}. Social platforms (X, Facebook, Slack, LinkedIn) require PNG, JPEG, or WebP for og:image.`)
+  _warnedPrebuiltUrls.add(safeUrl)
+  console.warn(`[nuxt-og-image] Prebuilt og:image "${safeUrl}" uses ${mimeType}. Social platforms (X, Facebook, Slack, LinkedIn) require PNG, JPEG, or WebP for og:image.`)
 }
 
 /**
