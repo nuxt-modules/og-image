@@ -2,7 +2,7 @@ import type { ResolvableMeta, VueHeadClient } from '@unhead/vue'
 import type { DefineOgImageInput, OgImageOptions, OgImageOptionsInternal, OgImagePrebuilt } from '../../types'
 import { createError, injectHead, useError, useNuxtApp, useRequestEvent, useRoute, useState } from 'nuxt/app'
 import { toValue } from 'vue'
-import { applyOgImageDefaults } from '../../shared'
+import { applyOgImageDefaults, dropUnsupportedExtension, unsupportedExtensionWarning } from '../../shared'
 import { clientProcessOgImageOptions } from '../client-utils'
 import { createOgImageMeta, getOgImagePath, setHeadOgImagePrebuilt, useOgImageRuntimeConfig } from '../utils'
 
@@ -98,6 +98,10 @@ function useProcessOgImageOptions(
     }
   }
 
+  // Untyped code can still pass `svg` or `html`. A social platform cannot render either.
+  const droppedExtension = dropUnsupportedExtension(validOptions)
+  if (droppedExtension && (import.meta.dev || import.meta.prerender))
+    console.warn(unsupportedExtensionWarning(droppedExtension))
   applyOgImageDefaults(validOptions, defaults)
 
   // Capture the head instance during component setup so that createOgImageMeta

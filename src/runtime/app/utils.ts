@@ -8,7 +8,7 @@ import { joinURL, withQuery } from 'ufo'
 import { isRef, toValue } from 'vue'
 import { componentNames } from '#build/nuxt-og-image/components.mjs'
 import { createSitePathResolver, withSiteUrl } from '#site-config/app'
-import { buildOgImageUrl, generateMeta, separateProps, toVideoUrl, withoutVideo } from '../shared'
+import { buildOgImageUrl, generateMeta, resolveOgImageExtension, separateProps, toVideoUrl, withoutVideo } from '../shared'
 
 /**
  * Recursively unwrap refs/computed/getters in a head input object.
@@ -162,7 +162,7 @@ export function createOgImageMeta(src: string, input: OgImageOptions | OgImagePr
             opts.props.description = seo.description
         }
         // Inline getOgImagePath logic: useRuntimeConfig() is unavailable in lazy callbacks
-        const extension = opts.extension || defaults?.extension || 'png'
+        const extension = resolveOgImageExtension(opts.extension, defaults?.extension)
         // Emit dynamic URLs during prerender when static /_og/s/ prerendering is ignored by Nitro.
         // Otherwise prerendered HTML uses static /_og/s/ files written to disk.
         const isStatic = import.meta.prerender && !ogImageConfig.prerenderDynamicUrls
@@ -342,7 +342,7 @@ export interface GetOgImagePathResult {
 export function getOgImagePath(_pagePath: string, _options?: Partial<OgImageOptionsInternal>): GetOgImagePathResult {
   const { app, defaults, security, prerenderDynamicUrls } = useOgImageRuntimeConfig()
   const baseURL = app.baseURL
-  const extension = _options?.extension || defaults?.extension || 'png'
+  const extension = resolveOgImageExtension(_options?.extension, defaults?.extension)
   // Emit dynamic URLs during prerender when static /_og/s/ prerendering is ignored by Nitro.
   // Otherwise prerendered HTML uses static /_og/s/ files written to disk.
   const isStatic = import.meta.prerender && !prerenderDynamicUrls

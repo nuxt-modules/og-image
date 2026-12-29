@@ -4,6 +4,7 @@ import { defu } from 'defu'
 import { toValue } from 'vue'
 
 export { extractSocialPreviewTags, toBase64Image } from './pure'
+export { dropUnsupportedExtension, isOgImageExtension, OG_IMAGE_EXTENSIONS, resolveOgImageExtension, unsupportedExtensionWarning } from './shared/extension'
 export { buildOgImageUrl, decodeOgImageParams, encodeOgImageParams, extractEncodedSegment, hashOgImageOptions, parseOgImageUrl, signEncodedParams, verifyOgImageSignature } from './shared/urlEncoding'
 
 const RE_KEBAB_CASE = /-([a-z])/g

@@ -51,3 +51,25 @@ describe('getOgImagePath (Nitro)', () => {
     expect(hash).toBeUndefined()
   })
 })
+
+describe('getOgImagePath (Nitro) extension', () => {
+  it.each(['svg', 'html'])('builds a PNG URL when the extension is %s', (extension) => {
+    const { path } = getOgImagePath(fakeEvent(), '/about', { extension } as any)
+
+    expect(path).toMatch(/\.png$/)
+  })
+
+  it('falls back to the default extension when the option is not an image format', () => {
+    const event = fakeEvent()
+    ;(runtime.config['nuxt-og-image'] as any).defaults = { extension: 'jpeg' }
+    const { path } = getOgImagePath(event, '/about', { extension: 'svg' } as any)
+
+    expect(path).toMatch(/\.jpeg$/)
+  })
+
+  it('keeps an image extension', () => {
+    const { path } = getOgImagePath(fakeEvent(), '/about', { extension: 'webp' })
+
+    expect(path).toMatch(/\.webp$/)
+  })
+})
