@@ -10,7 +10,9 @@ const RE_KEBAB_CASE = /-([a-z])/g
 const RE_IMAGE_EXTENSION = /\.(?:png|jpe?g|webp)(?=$|\?)/
 const RE_QUERY_OR_HASH = /[?#]/
 const RE_ORIGIN = /^(?:[a-z][a-z0-9+.-]*:)?\/\/[^/]*/i
-const RE_URL_CREDENTIALS = /^((?:[a-z][a-z0-9+.-]*:)?\/\/)[^/@]*@/i
+const RE_URL_CREDENTIALS = /^((?:[a-z][a-z0-9+.-]*:)?\/\/)[^/]*@/i
+const RE_DATA_URI = /^data:/i
+const RE_DATA_URI_MIME = /^data:(image\/[^;,\s]+)/i
 
 /** The MP4 rendition of an OG image lives at the same URL with an `.mp4` extension. */
 export function toVideoUrl(imageUrl: string) {
@@ -45,12 +47,12 @@ export function generateMeta(url: OgImagePrebuilt['url'] | string, resolvedOptio
 
   const emitsImage = !isTwitterOnly || includeTwitter
   const isPrebuilt = 'url' in resolvedOptions && !!resolvedOptions.url
-  const resolvedUrl = toValue(url) as string
-  const type = (!isTwitterOnly || (import.meta.dev && isPrebuilt && emitsImage))
+  const resolvedUrl = toValue(url) as string | undefined
+  const type = (!isTwitterOnly || (import.meta.dev && import.meta.server && isPrebuilt && emitsImage))
     ? getImageMimeType(resolvedUrl, resolvedOptions.extension)
     : undefined
 
-  if (import.meta.dev && isPrebuilt && emitsImage && type && UNSUPPORTED_SOCIAL_IMAGE_TYPES.has(type))
+  if (import.meta.dev && import.meta.server && isPrebuilt && emitsImage && resolvedUrl && type && UNSUPPORTED_SOCIAL_IMAGE_TYPES.has(type))
     warnUnsupportedPrebuiltFormat(resolvedUrl, type)
 
   const meta: ResolvableMeta[] = []
@@ -203,6 +205,8 @@ const UNSUPPORTED_SOCIAL_IMAGE_TYPES = new Set(['image/svg+xml', 'image/avif'])
 const _warnedPrebuiltUrls = new Set<string>()
 
 function sanitizeWarningUrl(url: string): string {
+  if (RE_DATA_URI.test(url))
+    return url.split(',', 1)[0] || url
   const clean = url.split(RE_QUERY_OR_HASH, 1)[0] || ''
   return clean.replace(RE_URL_CREDENTIALS, '$1')
 }
@@ -218,10 +222,14 @@ function warnUnsupportedPrebuiltFormat(url: string, mimeType: string): void {
 }
 
 /**
- * MIME type of an image URL, read from its file extension.
+ * MIME type of an image URL, read from its file extension or `data:` URI header.
  * A URL without an extension uses `fallbackExtension`. An unknown extension returns `undefined`.
  */
-export function getImageMimeType(url: string, fallbackExtension?: string): string | undefined {
+export function getImageMimeType(url: string | undefined, fallbackExtension?: string): string | undefined {
+  if (!url || typeof url !== 'string')
+    return fallbackExtension ? IMAGE_MIME_TYPES[fallbackExtension.toLowerCase()] : undefined
+  if (RE_DATA_URI.test(url))
+    return url.match(RE_DATA_URI_MIME)?.[1]?.toLowerCase()
   const cleanUrl = url.split(RE_QUERY_OR_HASH, 1)[0] || ''
   const pathname = cleanUrl.replace(RE_ORIGIN, '')
   const lastSegment = pathname.split('/').pop() || ''
