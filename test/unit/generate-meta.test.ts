@@ -90,6 +90,19 @@ describe('generateMeta', () => {
     expect(imageType('https://example.com', { extension: 'png' })).toBe('image/png')
   })
 
+  it('reads image MIME types from data URIs without falling back to extension', () => {
+    expect(imageType('data:image/svg+xml;base64,PHN2Zz4=', { extension: 'png' })).toBe('image/svg+xml')
+    expect(imageType('data:image/png;base64,iVBORw0KGgo=')).toBe('image/png')
+    expect(imageType('DATA:IMAGE/WEBP;base64,UklGR')).toBe('image/webp')
+    expect(imageType('data:text/plain;base64,SGVsbG8=', { extension: 'png' })).toBeUndefined()
+  })
+
+  it('handles reactive getters resolving to undefined without throwing', () => {
+    const meta = generateMeta(() => undefined as unknown as string, {})
+    const tag = meta.find(m => 'property' in m && m.property === 'og:image:type')
+    expect(tag).toBeUndefined()
+  })
+
   it('does not warn for prebuilt SVG or AVIF URLs outside dev mode', () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
     generateMeta('https://cdn.example.com/logo.svg', { url: 'https://cdn.example.com/logo.svg' })

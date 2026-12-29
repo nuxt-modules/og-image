@@ -21,6 +21,7 @@ export default defineConfig({
             './test/e2e/**/*.test.ts',
             './test/e2e-not-nuxt/**/*.test.ts',
             './test/unit/dev-warnings.test.ts',
+            './test/unit/dev-warnings-client.test.ts',
             './test/unit/prerender-mode.test.ts',
             './test/unit/resvg-worker-queue.test.ts',
             './test/unit/takumi-worker-queue.test.ts',
@@ -33,6 +34,7 @@ export default defineConfig({
         resolve: { alias: runtimeAlias },
         define: {
           'import.meta.dev': 'true',
+          'import.meta.server': 'true',
           'import.meta.prerender': 'false',
         },
         test: {
@@ -40,6 +42,21 @@ export default defineConfig({
           environment: 'node',
           include: [
             './test/unit/dev-warnings.test.ts',
+          ],
+        },
+      }),
+      defineProject({
+        resolve: { alias: runtimeAlias },
+        define: {
+          'import.meta.dev': 'true',
+          'import.meta.server': 'false',
+          'import.meta.prerender': 'false',
+        },
+        test: {
+          name: 'unit-dev-client',
+          environment: 'node',
+          include: [
+            './test/unit/dev-warnings-client.test.ts',
           ],
         },
       }),

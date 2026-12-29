@@ -41,6 +41,21 @@ describe('generateMeta dev warnings for prebuilt URLs', () => {
     expect(message).not.toContain('#v1')
   })
 
+  it('strips credentials containing @ without stripping @ in the path', () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    const url = 'https://user@domain:secret@cdn.example.com/@team/multi-at.svg?token=abc#v1'
+
+    generateMeta(url, { url })
+
+    expect(warn).toHaveBeenCalledTimes(1)
+    const message = warn.mock.calls[0]![0] as string
+    expect(message).toContain('https://cdn.example.com/@team/multi-at.svg')
+    expect(message).not.toContain('user')
+    expect(message).not.toContain('domain')
+    expect(message).not.toContain('secret')
+    expect(message).not.toContain('token=')
+  })
+
   it('warns for a prebuilt twitter-only image using an unsupported format', () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
     const url = 'https://cdn.example.com/twitter-card.avif'
