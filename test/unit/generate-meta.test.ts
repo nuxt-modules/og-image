@@ -1,6 +1,10 @@
 import type { OgImageOptions } from '../../src/runtime/types'
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { generateMeta } from '../../src/runtime/shared'
+
+afterEach(() => {
+  vi.restoreAllMocks()
+})
 
 describe('generateMeta', () => {
   const url = 'https://example.com/_og/s/abc.png'
@@ -62,7 +66,10 @@ describe('generateMeta', () => {
     expect(imageType('https://example.com/_og/s/abc.png')).toBe('image/png')
     expect(imageType('https://example.com/photo.JPG')).toBe('image/jpeg')
     expect(imageType('https://example.com/photo.jpeg?w=1200')).toBe('image/jpeg')
-    expect(imageType('https://example.com/photo.webp')).toBe('image/webp')
+    expect(imageType('https://example.com/photo.png#v1')).toBe('image/png')
+    expect(imageType('https://example.com/photo.webp?w=1200#hero')).toBe('image/webp')
+    expect(imageType('https://example.com/photo.gif')).toBe('image/gif')
+    expect(imageType('https://example.com/photo.avif')).toBe('image/avif')
     expect(imageType('https://example.com/logo.svg')).toBe('image/svg+xml')
   })
 
@@ -70,9 +77,23 @@ describe('generateMeta', () => {
     expect(imageType('https://cdn.example.com/img/abc123?w=1200')).toBeUndefined()
     expect(imageType('https://example.com/og/')).toBeUndefined()
     expect(imageType('https://example.com/file.php')).toBeUndefined()
+    expect(imageType('https://example.com/og#section.png')).toBeUndefined()
+    expect(imageType('https://example.com/.png')).toBeUndefined()
+    expect(imageType('https://example.com/photo.')).toBeUndefined()
+    expect(imageType('https://cdn.example.png')).toBeUndefined()
   })
 
   it('falls back to the configured extension for an extensionless URL', () => {
     expect(imageType('https://example.com/_og/r/blog/post', { extension: 'jpeg' })).toBe('image/jpeg')
+    expect(imageType('https://example.com/og#section.png', { extension: 'jpeg' })).toBe('image/jpeg')
+    expect(imageType('https://example.com/photo.', { extension: 'png' })).toBe('image/png')
+    expect(imageType('https://example.com', { extension: 'png' })).toBe('image/png')
+  })
+
+  it('does not warn for prebuilt SVG or AVIF URLs outside dev mode', () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    generateMeta('https://cdn.example.com/logo.svg', { url: 'https://cdn.example.com/logo.svg' })
+    generateMeta('https://cdn.example.com/hero.avif', { url: 'https://cdn.example.com/hero.avif' })
+    expect(warn).not.toHaveBeenCalled()
   })
 })
